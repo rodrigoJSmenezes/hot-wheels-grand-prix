@@ -63,6 +63,10 @@ export function CarForm({ action, teams, car, submitLabel }: Props) {
         </label>
       </div>
       <label>
+        Personalidade (texto livre; os agentes usam para avaliar a compatibilidade com a escuderia)
+        <textarea name="personality" rows={3} defaultValue={car?.personality ?? ""} />
+      </label>
+      <label>
         Observações
         <textarea name="notes" rows={2} defaultValue={car?.notes ?? ""} />
       </label>

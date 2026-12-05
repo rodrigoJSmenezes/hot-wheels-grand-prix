@@ -9,7 +9,8 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
 ## O que esta primeira versão faz
 
 - **Cadastro de carrinhos** com os atributos: nome, cor, idade, equipe atual, última restauração,
-  Eficiência, preço inicial e valor atual. Toda mudança de atributo fica no histórico do carrinho.
+  Eficiência, preço inicial, valor atual e Personalidade (texto livre que os agentes usam para avaliar a
+  compatibilidade com a escuderia). Toda mudança de atributo fica no histórico do carrinho.
 - **Cadastro de GPs e modalidades.** O calendário não é fixo; cada GP tem uma modalidade individual
   (corrida, salto em distância...) ou por equipe (football).
 - **Lançamento de resultados**, com correção posterior:

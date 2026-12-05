@@ -12,6 +12,7 @@ export interface CarInput {
   initialPrice: number;
   currentValue: number;
   teamId: number | null;
+  personality: string | null;
   notes: string | null;
 }
 
@@ -24,6 +25,7 @@ const TRACKED: (keyof CarInput)[] = [
   "efficiency",
   "currentValue",
   "teamId",
+  "personality",
 ];
 
 function show(value: unknown): string | null {

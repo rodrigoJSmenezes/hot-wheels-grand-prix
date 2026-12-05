@@ -21,6 +21,7 @@ const FIELD_LABELS: Record<string, string> = {
   currentValue: "Valor atual",
   teamId: "Equipe",
   status: "Situação",
+  personality: "Personalidade",
 };
 
 export default async function CarPage({

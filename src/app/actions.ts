@@ -45,6 +45,7 @@ function readCar(form: FormData): CarInput {
     initialPrice,
     currentValue: int(form, "currentValue", initialPrice)!,
     teamId: int(form, "teamId"),
+    personality: text(form, "personality"),
     notes: text(form, "notes"),
   };
 }
