@@ -1,0 +1,1019 @@
+{
+  "seasons": [
+    {
+      "id": 1,
+      "name": "Nova temporada",
+      "status": "ATIVA"
+    }
+  ],
+  "teams": [
+    {
+      "id": 1,
+      "name": "Mercedes",
+      "status": "ATIVA",
+      "themeDriver": "Lewis Hamilton",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 2,
+      "name": "Red Bull",
+      "status": "ATIVA",
+      "themeDriver": "Sebastian Vettel",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 3,
+      "name": "McLaren",
+      "status": "ATIVA",
+      "themeDriver": "Ayrton Senna",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 4,
+      "name": "Williams",
+      "status": "ATIVA",
+      "themeDriver": "Nigel Mansell",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 5,
+      "name": "Alpine",
+      "status": "ATIVA",
+      "themeDriver": "Fernando Alonso",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 6,
+      "name": "Haas",
+      "status": "ATIVA",
+      "themeDriver": "Romain Grosjean",
+      "cash": 1000,
+      "agentName": null
+    },
+    {
+      "id": 7,
+      "name": "Ferrari",
+      "status": "HISTORICA",
+      "themeDriver": null,
+      "cash": 0,
+      "agentName": null
+    }
+  ],
+  "cars": [
+    {
+      "id": 1,
+      "name": "Mercedes",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Provavelmente o mais orgulhoso, mas com um porém, tem um ego frágil. É muito talentoso, por isso tem muita arrogância e não adimite perder.\r\nMesmo um pouco prepotente, lá no fundo adimira que começa do zero e não adimite de perder, pois por ser superior, é a sua obrigação vencer.\r\nArrogante, orgulhoso e prepotente.",
+      "notes": "Nunca participou de torneios como este, é novidade para ele.",
+      "teamId": 1
+    },
+    {
+      "id": 2,
+      "name": "Red Bull",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Para ela a motivação não é o esporte, é ter poder e glória. Super inteligente, aceitou a proposta de cara pois sabia que seria um ótimo jeito de chamar a atenção do mundo.\r\nMarrenta, inteligente e calma.",
+      "notes": "Nunca participou de torneios como este, é novidade para ela.",
+      "teamId": 2
+    },
+    {
+      "id": 3,
+      "name": "McLaren",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Desde sempre sua maior inspiração foi Ayrton Sena. Sempre teve muita disposição e confiança, acredita que todos tem potencial, incluso ele. Quando recebeu a oferta, nem hesitou, porque seria um jeito de finalmente fazer o que o ídolo fazia: Impactar o mundo.\r\nEnergético, ingênuo e contagiante.",
+      "notes": "Nunca participou de torneios como este, é novidade para ele.",
+      "teamId": 3
+    },
+    {
+      "id": 4,
+      "name": "Williams",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apesar de ser um muito talentoso, não tem consiência disso. Na cabeça dele, ele é apenas mais um, não está acima de ninguém e por isso odeia ser subestimado ou ver alguém sofrendo do mesmo.\r\nHumilde, ignorante e sensato.",
+      "notes": "Nunca participou de torneios como este, é novidade para ele.",
+      "teamId": 4
+    },
+    {
+      "id": 5,
+      "name": "Alpine",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Nova competidora. Nunca pensou que teria algo na vida. Era pobre, quase chegou a morar na rua, por isso, valoriza muito o dinheiro. Quando recebeu a proposta de correr e soube que seria tudo pago, nem pensou duas vezes.\r\nGananciosa, apressada e um pouco marrenta.",
+      "notes": "Nunca participou de torneios como este, é novidade para ela.",
+      "teamId": 5
+    },
+    {
+      "id": 6,
+      "name": "Haas",
+      "color": null,
+      "kind": "F1",
+      "age": 0,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 0,
+      "currentValue": 0,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Nunca teve muita motivação, mas em compensação sempre teve muito talento. Jovem e sem interesse na vida, achou uma coisa que realmente o deixasse focado e exitado: correr.\r\nPreguiçoso, talentoso e focado.",
+      "notes": "Nunca participou de torneios como este, é novidade para ele.",
+      "teamId": 6
+    },
+    {
+      "id": 7,
+      "name": "Nerve Hammer",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 270,
+      "currentValue": 270,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Ganhou a última temporada após muita consistência, ao contrário de muitos que ganham um GP e nunca voltam ao pódio. Terminou o ano muito feliz, mas ainda sente um incômodo, pois ganhou apenas um GP.\r\nConsistente, nervoso e impactante.",
+      "notes": "Competiu com o Time Tracker e outros, como o DKSL 03 e o Motossaurus, a temporada inteira e perdeu a maioria dos embates contra o Time Tracker.",
+      "teamId": null
+    },
+    {
+      "id": 8,
+      "name": "Time Tracker",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 260,
+      "currentValue": 260,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Lutou com garra e disciplina na última temporada, mas mesmo assim não foi o suficiente para vencer o torneio. Sabe que poderia ter ganho o campeonato se tivesse ficado algumas posições acima no último GP, não só isso, como também sabe que se estivesse numa Escuderia melhor, com certeza teria ganho o torneio, devido o GP Football.\r\nDisciplinado, lutador e Marrento.",
+      "notes": "Com certeza será, junto com o Nerve Hammer, um dos maiores carros da história.",
+      "teamId": null
+    },
+    {
+      "id": 9,
+      "name": "DKSL 03",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 255,
+      "currentValue": 255,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Perdeu a liderança do torneio no último GP, devido a uma falta de cuidado, foi eliminado pelo Käfer Racer e por isso nem passou do Qualify. Agora ele busca retribuir o favor, ficando na frente dele a todo custo, ganhar o torneio não é a principal motivação agora.\r\nVingativo, habilidoso e frio.",
+      "notes": "É da família DKSL, e no momento, é o melhor da família.",
+      "teamId": null
+    },
+    {
+      "id": 10,
+      "name": "Plymouth Barracuda",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 3,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 220,
+      "currentValue": 220,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Entrou no torneio com a mesma espectativa que tinham sobre o Guster no da carreira, mas ao contrário do seu companheiro, correspondeu as espectativas. Sabe que é a carta na manga de qualquer Escuderia, não é atoa que o seu apelido é \"Ás\".\r\nInteligente, habilidoso e adaptável.",
+      "notes": "Tem um chassi muito parecido com o do Guster, por isso teve medo de acabar como ele, então se tornou uma \"carta coringa\" ao invés de se tornar o melhor.",
+      "teamId": null
+    },
+    {
+      "id": 11,
+      "name": "What 42",
+      "color": "Esmeralda",
+      "kind": "MERCADO",
+      "age": 8,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 220,
+      "currentValue": 220,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "O \"Segundo Imperador\" como é chamado, participou do último torneio porque viu potêncial nele, e este ano percebeu que ele está indo além do esperado. Percebeu também que a sua participação nele chamou a atenção de vários outros carros históricos, incluindo o seu irmão. Ele tem um irmão, e os seus bons olhos, viram um potêncial maior do que o seu auge, apesar de orgulhoso, fica ressentido com isso. Sua maior vontade no momento uma última dança considerada a maior de todos os tempos.\r\nCalmo, inteligente e gentil.",
+      "notes": "Ele e o seu irmão se afastaram recentemente devido a falta de coragem dele para encará-lo.",
+      "teamId": null
+    },
+    {
+      "id": 12,
+      "name": "Käfer Racer",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 210,
+      "currentValue": 210,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Por onde passa cria rivalidades, o torneio inteiro competiu com o El Segundo Coupe, rivalizou com o Motossaurus, lutou com o Police e agora até o DKSL 03 sente ranço dela. Apesar de tudo ela gosta disso.\r\nCompetitiva, lutadora e chamativa.",
+      "notes": "Apesar de tantas rivalidades, só perdeu uma vez, para o Motossaurus.",
+      "teamId": null
+    },
+    {
+      "id": 13,
+      "name": "El Segundo Coupe",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 205,
+      "currentValue": 205,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apesar de ser um modelo antigo, é jovem e extremamente ansioso. Adora a Espanha, e adimira o Fernando Alonso. Não liga para o torneio em si, ele corre pela vontade de \"bailar\".\r\nAnsioso, alegre e contagiante.",
+      "notes": "Quer continuar a sua \"dança\" após o impacto que causou no último torneio.",
+      "teamId": null
+    },
+    {
+      "id": 14,
+      "name": "Police",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 200,
+      "currentValue": 200,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Da família DKSL, mudou seu nome para ser justo e servir de exemplo para os seus irmãos, já que não tiveram uma boa criação. Sabe que mesmo assim seus irmãos estão divididos e se sente culpado por isso, mas acabou encontrando consolo nas corridas.\r\nSério, responsável e justo.",
+      "notes": "Entrou no meio da temporada também, ou seja, ainda poderia ter pontuado mais.",
+      "teamId": null
+    },
+    {
+      "id": 15,
+      "name": "Motossaurus",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 8,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 195,
+      "currentValue": 195,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apesar de sua força, nunca foi muito bom, com excessão da última temporada, em que ganhou o primeiro GP e ainda venceu a Käfer Racer em um embate. Extremamente simpático, ainda sente empatia pela a Ambulância, por serem de épocas próximas. Quer se tornar o melhor carro apesar da sua idade.\r\nSimpatico, empatico e ambicioso.",
+      "notes": "Sempre foi um carro mediano, por isso, o começo da última temporada foi mágico para ele",
+      "teamId": null
+    },
+    {
+      "id": 16,
+      "name": "El Super Fasto",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 190,
+      "currentValue": 190,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Vindo da praia, gosta de uma pelada beira mar. Muda sua cor dependendo da sua temperatura, por isso não gosta do meio termo, ou é frio ou é quente\r\nAlegre, habilidoso e adaptável.",
+      "notes": "Adora quando as modalidade é o Footbal ou quando o GP é no seu circuito - o Ultra Car Wash.",
+      "teamId": null
+    },
+    {
+      "id": 17,
+      "name": "Ford 1967 ('67 Ford)",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 190,
+      "currentValue": 190,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apesar do modelo ser antigo, é jovem e brincalhão. Não liga para a seriedade - quanto mais tonto e engraçado melhor. Adora seu nome porque tem 67 e isso o lembra do meme Six Seven.\r\nTravesso, brincalhão e teimoso.",
+      "notes": "Gosta de provocar os outros e talvez isso o prejudique.",
+      "teamId": null
+    },
+    {
+      "id": 18,
+      "name": "Ford 1932 ('32 Ford)",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 185,
+      "currentValue": 185,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apressado, achou que a velocidade resolveria tudo, mas não ganhou mesmo assim. Não entende como os melhores conseguem estar no topo. Tem energia para dar e vender e ainda sobra o troco.\r\nAnsioso, energético e apressado.",
+      "notes": "Com certeza é o mais rápido dos carrinhos, talvez até da história.",
+      "teamId": null
+    },
+    {
+      "id": 19,
+      "name": "Hong Kong",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 6,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 170,
+      "currentValue": 170,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Forte, mas um inconsequente e de certo modo burro, mas em compensação é muito confiante. De primeira parece ruim, mas com certeza nunca decepcionou ninguém.\r\nInconsequente, confiante e de certo modo burro.",
+      "notes": "De aparência, parece o Beat All, mas conseguiu ir um pouco mais longe que ele no auge.",
+      "teamId": null
+    },
+    {
+      "id": 20,
+      "name": "Beat All",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 7,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 160,
+      "currentValue": 160,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Nunca sentiu uma emoção comparável a correr, mas até nas corridas age de forma muito fria. Apesar de ser um besouro forte e frio, se parece muito com outro carro, e isso afeta ele, porque o outro carro age de maneira inconsequente.\r\nFrio, cauculista e forte.",
+      "notes": "Nunca ganhou um torneio ou GP, e isso incomoda ele.",
+      "teamId": null
+    },
+    {
+      "id": 21,
+      "name": "DKSL 05",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 155,
+      "currentValue": 155,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Diferente dos irmãos, ela não corre por gostar, ela corre pela família, quer torna-lá uma Escuderia. Para isso, ela espera que os seus irmãos corram para engrandecer a família, enquanto ela observa o comportamento das Escuderias.\r\nAmbiciosa, egoísta e esperta.",
+      "notes": "Este ano, ela irá correr para valer após o deslize do irmão no último torneio.",
+      "teamId": null
+    },
+    {
+      "id": 22,
+      "name": "GT-Scorcher",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 150,
+      "currentValue": 150,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Adora o Footbal, golador, compete treinado para este GP, e isso o torna extremamente fascinado em outros competidores, como o El Super Fasto. Um pouco egoísta, mas de um bom modo.\r\nAdimirador, egoísta e disciplinado.",
+      "notes": "Os treinos deram resultado, quase foi artilheiro do último GP football.",
+      "teamId": null
+    },
+    {
+      "id": 23,
+      "name": "Fast Fish",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 4,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 150,
+      "currentValue": 150,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "É difícil acreditar que já foi o melhor, considerando a sua última colocação no torneio. Não gosta do simples, prefere pistas com looping por exemplo. A falta de vontade não falta, mas não sabe exatamente como voltar ao ápice.\r\nProlixo, erudito e invejoso de certa forma.",
+      "notes": "Apesar do nome, não é familiar do Fast Car.",
+      "teamId": null
+    },
+    {
+      "id": 24,
+      "name": "Bulgatti Bolide",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 150,
+      "currentValue": 150,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Apesar de relativamente jovem, é muito mais maduro que os outros da sua idade. Vindo da família Bulgatti, aprendeu que nem sempre será o melhor por isso, mas mesmo assim, lá no fundo, sente que deveria estar acima dos demais.\r\nRealista, humilde, mas um pouco egocêntrico.",
+      "notes": "As vezes o seu tamanho atrapalha o seu desempenho, mas quando a pista não é um problema, com certeza é um dos mais rápidos.",
+      "teamId": null
+    },
+    {
+      "id": 25,
+      "name": "DKSL 04",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 1,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 145,
+      "currentValue": 145,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Inspirado pelo os irmãos, entrou no último torneio com o Police, outro membro da família. Se sente inferior por não ter tido uma classificação tão alta como o Police e o DKSL 03.\r\nEsperançoso, humilde e extremamente autocrítico.",
+      "notes": "Entrou na metade do último torneio, mas mesmo assim, não se desculpa por terminar em 19º lugar.",
+      "teamId": null
+    },
+    {
+      "id": 26,
+      "name": "Guster",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 4,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 140,
+      "currentValue": 140,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Talvez a definição de potêncial, mas nunca deu que poderia dar. Este o fato o torna muito infeliz, mas mesmo assim acredita que um dia, poderá correspoder as expectativas.\r\nInfeliz, esperançoso e autocrítico.",
+      "notes": "Já chegou a ser um bom carro, mas a falta de correr o tenha afetado.",
+      "teamId": null
+    },
+    {
+      "id": 27,
+      "name": "MC MC",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 6,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 130,
+      "currentValue": 130,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Recebeu o apelido de \"Terceira Imperatriz\" após ganhar várias corridas, e isso apenas inflou o ego dela, o que acabou sendo a sua ruína, apesar disso ainda é competitiva, mesmo que já não seja mais o seu auge.\r\nEgocêntrica, habilidosa e arrogante.",
+      "notes": "Provavelmente o carro mais leve, e talvez o mais leve de toda a história.",
+      "teamId": null
+    },
+    {
+      "id": 28,
+      "name": "Ambulância",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 9,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 115,
+      "currentValue": 115,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "A mais velha, nunca abandonou as corridas, já viu muitos carros crescerem, terem seu auge e decairem no desempenho, ela inclusa nisso. Sente que seu único propósito é servir de exemplo para a próxima geração.\r\nSábia, cansada e simpática.",
+      "notes": "Apesar da idade, nunca deu uma pausa. Talvez sua queda tenha sido devido a falta de cuidados.",
+      "teamId": null
+    },
+    {
+      "id": 29,
+      "name": "'68 Shelby",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 7,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 210,
+      "currentValue": 210,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Não se interessou logo de cara, mas depois viu uma oportunidade de saciar a sua fome por um rival e amigo digno. Sente falta do seu conterrâneo e antigo rival DTY12, por isso está em busca de preencher o vazio deixado por seu velho amigo.\r\nInsaciável, incansável e apático.",
+      "notes": "Há muito tempo que não corre, é a sua estreia depois de muito tempo.",
+      "teamId": null
+    },
+    {
+      "id": 30,
+      "name": "Preying Menace",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 4,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 175,
+      "currentValue": 175,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Cresceu num lugar muito perigoso, apesar disso aprendeu que quem vence é o mais esperto, e não o mais forte. Age de maneira fria e manipuladora, por isso, recebeu o apelido \"La Serpiente\".\r\nFria, manipuladora e esperta.",
+      "notes": "Tem interesse na família DKSL e no Primeiro Imperador.",
+      "teamId": null
+    },
+    {
+      "id": 31,
+      "name": "What 42",
+      "color": "Celeste",
+      "kind": "MERCADO",
+      "age": 2,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 180,
+      "currentValue": 180,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Sua maior motivação no momento é vencer o torneio para mostrar ao seu irmão, para que ele se orgulhe dele. Se sente um pouco traído, então procura um motivo para o seu irmão agir desta forma.\r\nMotivado, inseguro e esperançoso.",
+      "notes": "Apesar de toda a situação, existe uma expectativa gigante encima dele, já até recebeu o apelido de \"Príncipe\".",
+      "teamId": null
+    },
+    {
+      "id": 32,
+      "name": "Fast Car",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 5,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 190,
+      "currentValue": 190,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Experiente, não participou do último torneio porque tirou férias no meio do mato. Voltou para as pistas após ver que o What Esmeralda ficou em 5º, uma posição surpreendente considerando a idade, então pensou que seria oportunidade perfeita para desafiar o \"Segundo Imperador\".\r\nTranquilo, simples e acomodado.",
+      "notes": "Já participou em torneios, mas nunca um tão desenvolvido (como o 68' Shelby).",
+      "teamId": null
+    },
+    {
+      "id": 33,
+      "name": "Porsche 918 Spyder",
+      "color": null,
+      "kind": "MERCADO",
+      "age": 7,
+      "lastRestoration": null,
+      "efficiency": 0,
+      "initialPrice": 230,
+      "currentValue": 230,
+      "status": "DISPONIVEL",
+      "maintenanceGpsRemaining": 0,
+      "personality": "Já foi o melhor de todos assim recebendo o apelido \"Primeiro Imperador\", não se interessou pelo torneio de primeira, mas quando viu o desempenho o What 42 Esmeralda, sentiu vontade de voltar a correr, lembrando do tempo em que o \"Segundo Imperador\" era o seu eterno vice.\r\nNostálgico, prepotente e confiante.",
+      "notes": "Faz pelo menos dois anos que não corre, o estilo de campeonato já mudou muito.",
+      "teamId": null
+    }
+  ],
+  "carHistoricTeams": [
+    {
+      "id": 1,
+      "carId": 7,
+      "teamName": "Mercedes-AMG Petronas",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 2,
+      "carId": 8,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 3,
+      "carId": 9,
+      "teamName": "Oracle Red Bull Racing",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 4,
+      "carId": 10,
+      "teamName": "Mercedes-AMG Petronas",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 5,
+      "carId": 11,
+      "teamName": "Mercedes-AMG Petronas",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 6,
+      "carId": 12,
+      "teamName": "Oracle Red Bull Racing",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 7,
+      "carId": 13,
+      "teamName": "Oracle Red Bull Racing",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 8,
+      "carId": 14,
+      "teamName": "Mercedes-AMG Petronas",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 9,
+      "carId": 15,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 10,
+      "carId": 16,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 11,
+      "carId": 17,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 12,
+      "carId": 18,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 13,
+      "carId": 19,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 14,
+      "carId": 20,
+      "teamName": "Mercedes-AMG Petronas",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 15,
+      "carId": 21,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 16,
+      "carId": 22,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 17,
+      "carId": 23,
+      "teamName": "Oracle Red Bull Racing",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 18,
+      "carId": 24,
+      "teamName": "McLaren",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 19,
+      "carId": 25,
+      "teamName": "Oracle Red Bull Racing",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 20,
+      "carId": 26,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 21,
+      "carId": 27,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    },
+    {
+      "id": 22,
+      "carId": 28,
+      "teamName": "Ferrari",
+      "season": "Temporada anterior"
+    }
+  ],
+  "carHistoricSeasons": [
+    {
+      "id": 1,
+      "carId": 7,
+      "season": "Temporada anterior",
+      "position": 1,
+      "points": 57,
+      "title": "Campeão individual"
+    },
+    {
+      "id": 2,
+      "carId": 8,
+      "season": "Temporada anterior",
+      "position": 2,
+      "points": 53,
+      "title": "Vice-campeão"
+    },
+    {
+      "id": 3,
+      "carId": 9,
+      "season": "Temporada anterior",
+      "position": 3,
+      "points": 51,
+      "title": "Terceiro lugar"
+    },
+    {
+      "id": 4,
+      "carId": 10,
+      "season": "Temporada anterior",
+      "position": 4,
+      "points": 39,
+      "title": null
+    },
+    {
+      "id": 5,
+      "carId": 11,
+      "season": "Temporada anterior",
+      "position": 4,
+      "points": 39,
+      "title": null
+    },
+    {
+      "id": 6,
+      "carId": 12,
+      "season": "Temporada anterior",
+      "position": 6,
+      "points": 37,
+      "title": null
+    },
+    {
+      "id": 7,
+      "carId": 13,
+      "season": "Temporada anterior",
+      "position": 7,
+      "points": 35,
+      "title": null
+    },
+    {
+      "id": 8,
+      "carId": 14,
+      "season": "Temporada anterior",
+      "position": 8,
+      "points": 34,
+      "title": null
+    },
+    {
+      "id": 9,
+      "carId": 15,
+      "season": "Temporada anterior",
+      "position": 9,
+      "points": 32,
+      "title": null
+    },
+    {
+      "id": 10,
+      "carId": 16,
+      "season": "Temporada anterior",
+      "position": 10,
+      "points": 30,
+      "title": null
+    },
+    {
+      "id": 11,
+      "carId": 17,
+      "season": "Temporada anterior",
+      "position": 10,
+      "points": 30,
+      "title": null
+    },
+    {
+      "id": 12,
+      "carId": 18,
+      "season": "Temporada anterior",
+      "position": 12,
+      "points": 29,
+      "title": null
+    },
+    {
+      "id": 13,
+      "carId": 19,
+      "season": "Temporada anterior",
+      "position": 13,
+      "points": 23,
+      "title": null
+    },
+    {
+      "id": 14,
+      "carId": 20,
+      "season": "Temporada anterior",
+      "position": 14,
+      "points": 20,
+      "title": null
+    },
+    {
+      "id": 15,
+      "carId": 21,
+      "season": "Temporada anterior",
+      "position": 15,
+      "points": 19,
+      "title": null
+    },
+    {
+      "id": 16,
+      "carId": 22,
+      "season": "Temporada anterior",
+      "position": 16,
+      "points": 17,
+      "title": null
+    },
+    {
+      "id": 17,
+      "carId": 23,
+      "season": "Temporada anterior",
+      "position": 16,
+      "points": 17,
+      "title": null
+    },
+    {
+      "id": 18,
+      "carId": 24,
+      "season": "Temporada anterior",
+      "position": 18,
+      "points": 16,
+      "title": null
+    },
+    {
+      "id": 19,
+      "carId": 25,
+      "season": "Temporada anterior",
+      "position": 19,
+      "points": 15,
+      "title": null
+    },
+    {
+      "id": 20,
+      "carId": 26,
+      "season": "Temporada anterior",
+      "position": 20,
+      "points": 13,
+      "title": null
+    },
+    {
+      "id": 21,
+      "carId": 27,
+      "season": "Temporada anterior",
+      "position": 21,
+      "points": 10,
+      "title": null
+    },
+    {
+      "id": 22,
+      "carId": 28,
+      "season": "Temporada anterior",
+      "position": 22,
+      "points": 5,
+      "title": null
+    }
+  ],
+  "modalities": [
+    {
+      "id": 1,
+      "name": "Corrida",
+      "format": "INDIVIDUAL"
+    },
+    {
+      "id": 2,
+      "name": "Salto em distância",
+      "format": "INDIVIDUAL"
+    },
+    {
+      "id": 3,
+      "name": "Football",
+      "format": "EQUIPE"
+    },
+    {
+      "id": 4,
+      "name": "Mata-mata",
+      "format": "INDIVIDUAL"
+    }
+  ],
+  "circuits": [
+    {
+      "id": 1,
+      "name": "Ultimate garage"
+    },
+    {
+      "id": 2,
+      "name": "Arena Shadow Cotton"
+    }
+  ],
+  "gps": [
+    {
+      "id": 1,
+      "seasonId": 1,
+      "name": "Rocket league",
+      "order": 4,
+      "date": null,
+      "modalityId": 3,
+      "circuitId": 2,
+      "status": "PLANEJADO"
+    },
+    {
+      "id": 2,
+      "seasonId": 1,
+      "name": "GP da persistência",
+      "order": 1,
+      "date": null,
+      "modalityId": 1,
+      "circuitId": 1,
+      "status": "PLANEJADO"
+    }
+  ],
+  "transactions": [
+    {
+      "id": 1,
+      "teamId": 1,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    },
+    {
+      "id": 2,
+      "teamId": 2,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    },
+    {
+      "id": 3,
+      "teamId": 3,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    },
+    {
+      "id": 4,
+      "teamId": 4,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    },
+    {
+      "id": 5,
+      "teamId": 5,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    },
+    {
+      "id": 6,
+      "teamId": 6,
+      "type": "AJUSTE",
+      "amount": 1000,
+      "gpId": null,
+      "carId": null,
+      "description": "Orçamento inicial da temporada"
+    }
+  ]
+}

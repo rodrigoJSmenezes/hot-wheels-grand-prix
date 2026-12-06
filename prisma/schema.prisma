@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Uma temporada do campeonato.
+model Season {
+  id        Int      @id @default(autoincrement())
+  name      String
+  status    String   @default("ATIVA") // ATIVA | ENCERRADA
+  createdAt DateTime @default(now())
+  gps       Gp[]
+}
+
+/// Escuderia. As históricas (ex.: Ferrari) ficam só no histórico.
+model Team {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  status       String        @default("ATIVA") // ATIVA | HISTORICA
+  themeDriver  String?
+  cash         Int           @default(0) // em CR
+  agentName    String?
+  cars         Car[]
+  transactions Transaction[]
+  teamResults  GpTeamResult[]
+}
+
+/// Carrinho Hot Wheels físico, tratado como indivíduo.
+model Car {
+  id                      Int       @id @default(autoincrement())
+  name                    String
+  color                   String?
+  kind                    String    @default("MERCADO") // MERCADO | F1
+  age                     Int?
+  lastRestoration         DateTime?
+  efficiency              Int       @default(0)
+  initialPrice            Int       @default(0)
+  currentValue            Int       @default(0) // último valor negociado
+  status                  String    @default("DISPONIVEL") // DISPONIVEL | MANUTENCAO
+  maintenanceGpsRemaining Int       @default(0)
+  personality             String? // Personalidade: texto livre usado pelos agentes
+  notes                   String?
+  teamId                  Int?
+  team                    Team?     @relation(fields: [teamId], references: [id])
+  createdAt               DateTime  @default(now())
+
+  results        GpResult[]
+  changes        CarChange[]
+  historicTeams  CarHistoricTeam[]
+  historicSeasons CarHistoricSeason[]
+
+  @@unique([name, color])
+}
+
+/// Registro de cada mudança de atributo (os agentes analisam isso).
+model CarChange {
+  id        Int      @id @default(autoincrement())
+  carId     Int
+  car       Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
+  field     String
+  oldValue  String?
+  newValue  String?
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+/// Equipes históricas de um carrinho (temporadas anteriores ao app).
+model CarHistoricTeam {
+  id       Int    @id @default(autoincrement())
+  carId    Int
+  car      Car    @relation(fields: [carId], references: [id], onDelete: Cascade)
+  teamName String
+  season   String
+}
+
+/// Resultado consolidado de um carrinho em temporada anterior ao app.
+model CarHistoricSeason {
+  id       Int     @id @default(autoincrement())
+  carId    Int
+  car      Car     @relation(fields: [carId], references: [id], onDelete: Cascade)
+  season   String
+  position Int?
+  points   Int
+  title    String?
+}
+
+/// Modalidade de GP: corrida, salto em distância, football...
+model Modality {
+  id     Int    @id @default(autoincrement())
+  name   String @unique
+  format String // INDIVIDUAL | EQUIPE
+  gps    Gp[]
+}
+
+/// Circuito onde o GP acontece. Cada GP tem no máximo um.
+model Circuit {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  gps  Gp[]
+}
+
+/// Uma etapa do calendário.
+model Gp {
+  id          Int            @id @default(autoincrement())
+  seasonId    Int
+  season      Season         @relation(fields: [seasonId], references: [id])
+  name        String
+  order       Int
+  date        DateTime?
+  modalityId  Int
+  modality    Modality       @relation(fields: [modalityId], references: [id])
+  circuitId   Int?
+  circuit     Circuit?       @relation(fields: [circuitId], references: [id])
+  status      String         @default("PLANEJADO") // PLANEJADO | CONCLUIDO
+  results     GpResult[]
+  teamResults GpTeamResult[]
+  draws       GpDraw[]
+}
+
+/// Pontos de um carrinho em um GP.
+model GpResult {
+  id             Int     @id @default(autoincrement())
+  gpId           Int
+  gp             Gp      @relation(fields: [gpId], references: [id], onDelete: Cascade)
+  carId          Int
+  car            Car     @relation(fields: [carId], references: [id])
+  position       Int?
+  points         Int
+  /// Dono do carrinho no momento do GP (conta para construtores e CR).
+  ownerTeamId    Int?
+  /// Equipe pela qual um carrinho sem dono jogou (sorteio em GP por equipe).
+  playedForTeamId Int?
+
+  @@unique([gpId, carId])
+}
+
+/// Colocação de uma equipe em GP por equipe.
+model GpTeamResult {
+  id       Int  @id @default(autoincrement())
+  gpId     Int
+  gp       Gp   @relation(fields: [gpId], references: [id], onDelete: Cascade)
+  teamId   Int
+  team     Team @relation(fields: [teamId], references: [id])
+  position Int
+
+  @@unique([gpId, teamId])
+}
+
+/// Sorteio dos carrinhos sem equipe para um GP por equipe.
+model GpDraw {
+  id     Int @id @default(autoincrement())
+  gpId   Int
+  gp     Gp  @relation(fields: [gpId], references: [id], onDelete: Cascade)
+  carId  Int
+  teamId Int
+  round  Int
+
+  @@unique([gpId, carId])
+}
+
+/// Todo movimento de CR.
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        Team     @relation(fields: [teamId], references: [id])
+  type        String // PREMIO_GP | INVESTIMENTO | LEILAO | VENDA | PREMIO_CONSTRUTORES | AJUSTE
+  amount      Int
+  gpId        Int?
+  carId       Int?
+  description String
+  createdAt   DateTime @default(now())
+}
