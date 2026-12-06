@@ -96,6 +96,13 @@ model Modality {
   gps    Gp[]
 }
 
+/// Circuito onde o GP acontece. Cada GP tem no máximo um.
+model Circuit {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  gps  Gp[]
+}
+
 /// Uma etapa do calendário.
 model Gp {
   id          Int            @id @default(autoincrement())
@@ -106,6 +113,8 @@ model Gp {
   date        DateTime?
   modalityId  Int
   modality    Modality       @relation(fields: [modalityId], references: [id])
+  circuitId   Int?
+  circuit     Circuit?       @relation(fields: [circuitId], references: [id])
   status      String         @default("PLANEJADO") // PLANEJADO | CONCLUIDO
   results     GpResult[]
   teamResults GpTeamResult[]

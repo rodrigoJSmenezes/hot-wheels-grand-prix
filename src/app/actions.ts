@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars";
+import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
 
@@ -94,6 +95,40 @@ export async function createModalityAction(form: FormData) {
   back("/gps", { ok: "Modalidade cadastrada." });
 }
 
+export async function updateModalityAction(id: number, form: FormData) {
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome da modalidade é obrigatório.");
+    await updateModality(id, name, text(form, "format") === "EQUIPE" ? "EQUIPE" : "INDIVIDUAL");
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Modalidade atualizada." });
+}
+
+export async function deleteModalityAction(id: number) {
+  try {
+    await deleteModality(id);
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Modalidade excluída." });
+}
+
+export async function createCircuitAction(form: FormData) {
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome do circuito é obrigatório.");
+    await db.circuit.create({ data: { name } });
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Circuito cadastrado." });
+}
+
 export async function createGpAction(form: FormData) {
   try {
     const season = await getActiveSeason();
@@ -107,6 +142,7 @@ export async function createGpAction(form: FormData) {
         seasonId: season.id,
         name,
         modalityId,
+        circuitId: int(form, "circuitId"),
         order: int(form, "order") ?? (last?.order ?? 0) + 1,
         date: date ? new Date(`${date}T00:00:00Z`) : null,
       },
@@ -130,7 +166,7 @@ export async function updateGpAction(id: number, form: FormData) {
     const date = text(form, "date");
     await db.gp.update({
       where: { id },
-      data: { name, modalityId, order: int(form, "order", gp.order)!, date: date ? new Date(`${date}T00:00:00Z`) : null },
+      data: { name, modalityId, circuitId: int(form, "circuitId"), order: int(form, "order", gp.order)!, date: date ? new Date(`${date}T00:00:00Z`) : null },
     });
   } catch (error) {
     back(`/gps/${id}`, { erro: message(error) });

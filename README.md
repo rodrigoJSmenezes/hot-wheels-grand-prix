@@ -11,8 +11,9 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
 - **Cadastro de carrinhos** com os atributos: nome, cor, idade, equipe atual, última restauração,
   Eficiência, preço inicial, valor atual e Personalidade (texto livre que os agentes usam para avaliar a
   compatibilidade com a escuderia). Toda mudança de atributo fica no histórico do carrinho.
-- **Cadastro de GPs e modalidades.** O calendário não é fixo; cada GP tem uma modalidade individual
-  (corrida, salto em distância...) ou por equipe (football).
+- **Cadastro de GPs, modalidades e circuitos.** O calendário não é fixo; cada GP tem uma modalidade
+  individual (corrida, salto em distância...) ou por equipe (football) e, opcionalmente, um circuito.
+  Uma modalidade só pode ser editada ou excluída enquanto nenhum GP dela tiver resultado lançado.
 - **Lançamento de resultados**, com correção posterior:
   - GP individual: 10 pontos para o 1º, caindo 1 por posição até o 10º. Com menos de 10 carrinhos,
     o 1º faz tantos pontos quanto o número de participantes. A equipe dona recebe o mesmo valor em CR.

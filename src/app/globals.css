@@ -44,3 +44,5 @@ button.secondary, .button.secondary { background: #fff; color: var(--ink); }
 .alert.error { background: #fbebeb; border: 1px solid #e8b4b4; }
 .alert.ok { background: #e5f4e4; border: 1px solid #b6dbb3; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+td form.inline { flex-wrap: nowrap; }
+td form.inline input[name="name"] { width: 150px; }

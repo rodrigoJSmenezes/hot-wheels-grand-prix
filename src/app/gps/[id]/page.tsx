@@ -22,14 +22,16 @@ export default async function GpPage({
     where: { id },
     include: {
       modality: true,
+      circuit: true,
       results: { include: { car: true } },
       teamResults: true,
       draws: { orderBy: [{ round: "asc" }, { id: "asc" }] },
     },
   });
   if (!gp) notFound();
-  const [modalities, teams] = await Promise.all([
+  const [modalities, circuits, teams] = await Promise.all([
     db.modality.findMany({ orderBy: { name: "asc" } }),
+    db.circuit.findMany({ orderBy: { name: "asc" } }),
     db.team.findMany({ where: { status: "ATIVA" }, orderBy: { name: "asc" } }),
   ]);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
@@ -45,6 +47,7 @@ export default async function GpPage({
       <h1>{gp.name}</h1>
       <Flash {...flash} />
       <div className="row" style={{ marginBottom: 16 }}>
+        {gp.circuit && <span className="badge">{gp.circuit.name}</span>}
         <span className="badge">{gp.modality.name}</span>
         <span className="badge">{gp.modality.format === "EQUIPE" ? "Por equipe" : "Individual"}</span>
         {done ? <span className="badge done">Concluído</span> : <span className="badge">Planejado</span>}
@@ -108,6 +111,15 @@ export default async function GpPage({
         <h2>Dados do GP</h2>
         <form action={updateGpAction.bind(null, id)} className="stack">
           <label>Nome<input name="name" required defaultValue={gp.name} /></label>
+          <label>
+            Circuito
+            <select name="circuitId" defaultValue={gp.circuitId ?? ""}>
+              <option value="">Sem circuito</option>
+              {circuits.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </label>
           <label>
             Modalidade
             <select name="modalityId" defaultValue={gp.modalityId} disabled={done}>
