@@ -1,0 +1,232 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars";
+import { deleteModality, updateModality } from "@/server/catalog";
+import { db } from "@/server/db";
+import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
+
+function text(form: FormData, key: string): string | null {
+  const value = String(form.get(key) ?? "").trim();
+  return value === "" ? null : value;
+}
+
+function int(form: FormData, key: string, fallback: number | null = null): number | null {
+  const value = text(form, key);
+  if (value === null) return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n)) throw new Error(`Valor inválido em "${key}".`);
+  return n;
+}
+
+function message(error: unknown) {
+  if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+    return "Já existe um registro com esse nome. Para carrinhos repetidos, informe uma cor diferente.";
+  }
+  return error instanceof Error ? error.message : "Erro inesperado.";
+}
+
+function back(path: string, params: Record<string, string>): never {
+  redirect(`${path}?${new URLSearchParams(params).toString()}`);
+}
+
+function readCar(form: FormData): CarInput {
+  const name = text(form, "name");
+  if (!name) throw new Error("O nome é obrigatório.");
+  const restoration = text(form, "lastRestoration");
+  const initialPrice = int(form, "initialPrice", 0)!;
+  return {
+    name,
+    color: text(form, "color"),
+    kind: text(form, "kind") === "F1" ? "F1" : "MERCADO",
+    age: int(form, "age"),
+    lastRestoration: restoration ? new Date(`${restoration}T00:00:00Z`) : null,
+    efficiency: int(form, "efficiency", 0)!,
+    initialPrice,
+    currentValue: int(form, "currentValue", initialPrice)!,
+    teamId: int(form, "teamId"),
+    personality: text(form, "personality"),
+    notes: text(form, "notes"),
+  };
+}
+
+export async function createCarAction(form: FormData) {
+  let id: number;
+  try {
+    id = (await createCar(readCar(form))).id;
+  } catch (error) {
+    back("/carrinhos/novo", { erro: message(error) });
+  }
+  revalidatePath("/carrinhos");
+  back(`/carrinhos/${id}`, { ok: "Carrinho cadastrado." });
+}
+
+export async function updateCarAction(id: number, form: FormData) {
+  try {
+    await updateCar(id, readCar(form), text(form, "reason") ?? "Edição pelo organizador");
+  } catch (error) {
+    back(`/carrinhos/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/carrinhos");
+  back(`/carrinhos/${id}`, { ok: "Alterações salvas." });
+}
+
+export async function investAction(id: number) {
+  try {
+    await investInCar(id);
+  } catch (error) {
+    back(`/carrinhos/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back(`/carrinhos/${id}`, { ok: "Investimento feito: o carrinho está em manutenção pelos próximos 2 GPs." });
+}
+
+export async function createModalityAction(form: FormData) {
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome da modalidade é obrigatório.");
+    const format = text(form, "format") === "EQUIPE" ? "EQUIPE" : "INDIVIDUAL";
+    await db.modality.create({ data: { name, format } });
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Modalidade cadastrada." });
+}
+
+export async function updateModalityAction(id: number, form: FormData) {
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome da modalidade é obrigatório.");
+    await updateModality(id, name, text(form, "format") === "EQUIPE" ? "EQUIPE" : "INDIVIDUAL");
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Modalidade atualizada." });
+}
+
+export async function deleteModalityAction(id: number) {
+  try {
+    await deleteModality(id);
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Modalidade excluída." });
+}
+
+export async function createCircuitAction(form: FormData) {
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome do circuito é obrigatório.");
+    await db.circuit.create({ data: { name } });
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "Circuito cadastrado." });
+}
+
+export async function createGpAction(form: FormData) {
+  try {
+    const season = await getActiveSeason();
+    const name = text(form, "name");
+    const modalityId = int(form, "modalityId");
+    if (!name || !modalityId) throw new Error("Informe o nome e a modalidade do GP.");
+    const last = await db.gp.findFirst({ where: { seasonId: season.id }, orderBy: { order: "desc" } });
+    const date = text(form, "date");
+    await db.gp.create({
+      data: {
+        seasonId: season.id,
+        name,
+        modalityId,
+        circuitId: int(form, "circuitId"),
+        order: int(form, "order") ?? (last?.order ?? 0) + 1,
+        date: date ? new Date(`${date}T00:00:00Z`) : null,
+      },
+    });
+  } catch (error) {
+    back("/gps", { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "GP cadastrado." });
+}
+
+export async function updateGpAction(id: number, form: FormData) {
+  try {
+    const gp = await db.gp.findUniqueOrThrow({ where: { id } });
+    const name = text(form, "name");
+    const modalityId = int(form, "modalityId");
+    if (!name || !modalityId) throw new Error("Informe o nome e a modalidade do GP.");
+    if (gp.status === "CONCLUIDO" && modalityId !== gp.modalityId) {
+      throw new Error("A modalidade de um GP concluído não pode mudar.");
+    }
+    const date = text(form, "date");
+    await db.gp.update({
+      where: { id },
+      data: { name, modalityId, circuitId: int(form, "circuitId"), order: int(form, "order", gp.order)!, date: date ? new Date(`${date}T00:00:00Z`) : null },
+    });
+  } catch (error) {
+    back(`/gps/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back(`/gps/${id}`, { ok: "GP atualizado." });
+}
+
+export async function deleteGpAction(id: number) {
+  try {
+    const gp = await db.gp.findUniqueOrThrow({ where: { id } });
+    if (gp.status === "CONCLUIDO") throw new Error("Um GP concluído não pode ser excluído.");
+    await db.gp.delete({ where: { id } });
+  } catch (error) {
+    back(`/gps/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/gps");
+  back("/gps", { ok: "GP excluído." });
+}
+
+export async function drawAction(id: number) {
+  try {
+    await runDraw(id);
+  } catch (error) {
+    back(`/gps/${id}`, { erro: message(error) });
+  }
+  back(`/gps/${id}`, { ok: "Sorteio feito." });
+}
+
+export async function individualResultAction(id: number, form: FormData) {
+  try {
+    const placements: { carId: number; position: number }[] = [];
+    for (const [key, value] of form.entries()) {
+      if (!key.startsWith("pos-")) continue;
+      const position = Number(value);
+      if (String(value).trim() === "" || !Number.isInteger(position)) {
+        throw new Error("Preencha a posição de todos os carrinhos.");
+      }
+      placements.push({ carId: Number(key.slice(4)), position });
+    }
+    await recordIndividualResult(id, placements);
+  } catch (error) {
+    back(`/gps/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back(`/gps/${id}`, { ok: "Resultado lançado. Pontos e prêmios calculados." });
+}
+
+export async function teamResultAction(id: number, form: FormData) {
+  try {
+    const placements: { teamId: number; position: number }[] = [];
+    for (const position of [1, 2, 3, 4]) {
+      const teamId = int(form, `team-${position}`);
+      if (teamId !== null) placements.push({ teamId, position });
+    }
+    if (placements.length === 0) throw new Error("Informe ao menos a equipe vencedora.");
+    await recordTeamResult(id, placements);
+  } catch (error) {
+    back(`/gps/${id}`, { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back(`/gps/${id}`, { ok: "Resultado lançado. Pontos e prêmios calculados." });
+}
