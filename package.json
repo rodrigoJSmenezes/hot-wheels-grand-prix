@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma db push && tsx prisma/seed.ts"
+    "setup": "prisma db push && tsx prisma/seed.ts",
+    "db:snapshot": "tsx prisma/snapshot.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -23,8 +23,9 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
 - **Investimento e manutenção:** 50 CR, o carrinho fica fora dos 2 GPs seguintes e volta com +10 de
   Eficiência. A equipe precisa manter 4 carrinhos disponíveis.
 - **Classificação individual e de construtores**, caixa e transações das equipes.
-- **Carga inicial** do backup: 33 carrinhos (22 da temporada anterior, 5 novos, 6 de F1), as 6
-  equipes com 1.000 CR, a Ferrari como equipe histórica e o histórico da temporada anterior.
+- **Carga inicial** a partir de `prisma/seed-data.json`: os 33 carrinhos com atributos e Personalidade,
+  as 6 equipes com 1.000 CR, a Ferrari histórica, o histórico da temporada anterior, as modalidades, os
+  circuitos e os GPs planejados. Para transformar o banco atual na carga inicial, rode `npm run db:snapshot`.
 
 Ainda não estão aqui: leilão, negociações entre equipes, Hall da Fama, API e servidor MCP para os
 agentes.
