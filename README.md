@@ -47,8 +47,10 @@ de o modelo recusar um pedido). Para autenticar, rode `ant auth login` uma vez n
 
 | Variável | Uso |
 | --- | --- |
+| `AGENTES_MODO=claude-code` | Usa o Claude Code instalado na máquina (`claude -p`), com o login da sua assinatura, sem chave da API. |
+| `AGENTES_CLAUDE_CMD` | Caminho do executável do Claude Code, se `claude` não estiver no PATH. |
 | `AGENTES_MODO=simulado` | Agentes sem IA, com uma heurística simples. Bom para testar o fluxo sem custo. |
-| `AGENTES_MODELO` | Outro modelo do Claude (padrão `claude-opus-5-5`). |
+| `AGENTES_MODELO` | Outro modelo do Claude (padrão `claude-opus-5-5` na API; no Claude Code, o padrão do CLI). |
 | `AGENTES_ESFORCO` | `low`, `medium` (padrão), `high`, `xhigh` ou `max`. |
 
 ## Como rodar

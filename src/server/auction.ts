@@ -4,6 +4,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { agentBackend, type AgentBackend, type BidDecision } from "@/agents";
+import { ClaudeCodeSetupError, ClaudeCodeTimeoutError } from "@/agents/claude-code";
 import type { AgentIdentity, BidContext, CarSheet, RivalSheet } from "@/agents/template";
 import {
   auctionOrder,
@@ -118,6 +119,7 @@ class AgentSetupError extends Error {}
 
 /** Erro que impede o lote (credenciais, rede, modelo inexistente) e não só um agente atrasado. */
 function isSetupError(error: unknown): boolean {
+  if (error instanceof ClaudeCodeSetupError) return true;
   if (error instanceof Anthropic.APIConnectionTimeoutError) return false;
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return true;
   if (error instanceof Anthropic.NotFoundError || error instanceof Anthropic.BadRequestError) return true;
@@ -154,7 +156,7 @@ async function collectBid(
       decision = await backend.bid(identity, { ...ctx, previousError: refused.at(-1) });
     } catch (error) {
       if (isSetupError(error)) throw new AgentSetupError(error instanceof Error ? error.message : String(error));
-      const why = error instanceof Anthropic.APIConnectionTimeoutError ? "Sem lance no prazo." : `Falha do agente: ${error instanceof Error ? error.message : error}`;
+      const why = error instanceof Anthropic.APIConnectionTimeoutError || error instanceof ClaudeCodeTimeoutError ? "Sem lance no prazo." : `Falha do agente: ${error instanceof Error ? error.message : error}`;
       return { ...base, amount: null, exempt: false, source: "AUTOMATICO", reasoning: `${why} Conta como abstenção.`, notes: refused.join(" | ") || null };
     }
     const errors = validateBid(decision.amount, bidder, startPrice);
@@ -215,7 +217,7 @@ export async function runNextLot(auctionId: number, backend: AgentBackend = agen
   } catch (error) {
     if (error instanceof AgentSetupError) {
       throw new Error(
-        `Os agentes não conseguiram acessar a API do Claude (${error.message}). Confira as credenciais (ant auth login ou ANTHROPIC_API_KEY) ou use AGENTES_MODO=simulado.`,
+        `Os agentes não conseguiram acessar o Claude (${error.message}). Confira as credenciais (ant auth login ou ANTHROPIC_API_KEY), o login do Claude Code no modo claude-code, ou use AGENTES_MODO=simulado.`,
       );
     }
     throw error;
