@@ -1,12 +1,12 @@
 /**
- * Serviço da janela de transferências: abre a janela, roda os ciclos de propostas e
- * respostas dos agentes e executa o que o organizador confirmar.
+ * Serviço da janela de transferências: abre a janela e roda os ciclos de propostas e
+ * respostas dos agentes. A operação se conclui quando a outra escuderia aceita.
  */
 import { agentBackend, type AgentBackend } from "@/agents";
 import type { AgentIdentity, MarketCarSheet, ProposalContext } from "@/agents/template";
 import type { ProposalDecision } from "@/agents/types";
+import type { Prisma } from "@prisma/client";
 import {
-  freeCarPrice,
   KIND_LABEL,
   MAX_CYCLES,
   MAX_PROPOSALS_PER_CYCLE,
@@ -53,7 +53,7 @@ async function marketState() {
 type ProposalRow = {
   kind: string;
   proposerId: number;
-  counterpartyId: number | null;
+  counterpartyId: number;
   offeredCarId: number | null;
   requestedCarId: number | null;
   cash: number;
@@ -68,7 +68,7 @@ export function describeProposal(
   carName: (id: number) => string,
 ): string {
   const from = teamName(row.proposerId);
-  const to = row.counterpartyId !== null ? teamName(row.counterpartyId) : "";
+  const to = teamName(row.counterpartyId);
   const offered = row.offeredCarId !== null ? `#${row.offeredCarId} ${carName(row.offeredCarId)}` : "";
   const requested = row.requestedCarId !== null ? `#${row.requestedCarId} ${carName(row.requestedCarId)}` : "";
   const money =
@@ -78,12 +78,8 @@ export function describeProposal(
       return `${from} vende ${offered} para ${to} por ${-row.cash} CR`;
     case "COMPRA":
       return `${from} compra ${requested} da ${to} por ${row.cash} CR`;
-    case "TROCA":
+    default:
       return `${from} troca ${offered} por ${requested} da ${to}${money}`;
-    case "COMPRA_LIVRE":
-      return `${from} compra ${requested}, sem equipe, por ${row.cash} CR`;
-    case "LIBERACAO":
-      return `${from} libera ${offered}, que fica sem equipe`;
   }
 }
 
@@ -118,14 +114,10 @@ async function openWindowOrThrow(windowId: number, phase: string) {
   return window;
 }
 
-/** Converte a decisão do agente (nomes e sinais) em proposta das regras. */
+/** Converte a decisão do agente (nome da escuderia) em proposta das regras. */
 function fromDecision(d: ProposalDecision, proposerId: number, teamIdByName: Map<string, number>): Proposal | string {
-  let counterpartyId: number | null = null;
-  if (d.counterpartyName) {
-    const id = teamIdByName.get(d.counterpartyName.trim().toLowerCase());
-    if (id === undefined) return `Escuderia "${d.counterpartyName}" não encontrada.`;
-    counterpartyId = id;
-  }
+  const counterpartyId = teamIdByName.get(d.counterpartyName.trim().toLowerCase());
+  if (counterpartyId === undefined) return `Escuderia "${d.counterpartyName}" não encontrada.`;
   return { kind: d.kind, proposerId, counterpartyId, offeredCarId: d.offeredCarId, requestedCarId: d.requestedCarId, cash: d.cash };
 }
 
@@ -145,9 +137,6 @@ export async function runProposals(windowId: number, backend: AgentBackend = age
   const history = previous.map(
     (p) => `Ciclo ${p.cycle}: ${describeProposal(p, teamName, carName)} (${p.status.toLowerCase()})`,
   );
-  const free = cars
-    .filter((c) => c.teamId === null && c.kind === "MERCADO")
-    .map((c) => ({ ...marketSheet(c), price: freeCarPrice(valueOf(c)) }));
 
   type Collected = { proposal: Proposal | null; decision: ProposalDecision; errors: string[] };
 
@@ -156,7 +145,6 @@ export async function runProposals(windowId: number, backend: AgentBackend = age
       window: { name: window.name, cycle: window.cycle, maxCycles: MAX_CYCLES, maxProposals: MAX_PROPOSALS_PER_CYCLE },
       me: { cash: team.cash, squad: squadOf(team.id) },
       others: teams.filter((t) => t.id !== team.id).map((t) => ({ teamName: t.name, cash: t.cash, squad: squadOf(t.id) })),
-      free,
       history,
     };
     let result: Collected[] = [];
@@ -185,18 +173,19 @@ export async function runProposals(windowId: number, backend: AgentBackend = age
   await db.$transaction(async (tx) => {
     for (const { team, items } of all) {
       for (const { proposal, decision, errors } of items) {
-        const valid = proposal !== null && errors.length === 0;
+        if (proposal === null) continue; // Escuderia inexistente: não há a quem registrar.
+        const valid = errors.length === 0;
         await tx.transferProposal.create({
           data: {
             windowId,
             cycle: window.cycle,
             kind: decision.kind,
             proposerId: team.id,
-            counterpartyId: proposal?.counterpartyId ?? null,
+            counterpartyId: proposal.counterpartyId,
             offeredCarId: decision.offeredCarId,
             requestedCarId: decision.requestedCarId,
             cash: Number.isInteger(decision.cash) ? decision.cash : 0,
-            status: !valid ? "INVALIDA" : proposal.counterpartyId !== null ? "PENDENTE" : "ACEITA",
+            status: valid ? "PENDENTE" : "INVALIDA",
             reasoning: decision.reasoning,
             notes: valid ? null : errors.join(" "),
           },
@@ -204,7 +193,7 @@ export async function runProposals(windowId: number, backend: AgentBackend = age
       }
     }
     const pending = await tx.transferProposal.count({ where: { windowId, cycle: window.cycle, status: "PENDENTE" } });
-    await tx.transferWindow.update({ where: { id: windowId }, data: { phase: pending > 0 ? "RESPOSTAS" : "CONFIRMACAO" } });
+    await tx.transferWindow.update({ where: { id: windowId }, data: { phase: pending > 0 ? "RESPOSTAS" : "FIM_CICLO" } });
   });
   return all.reduce((n, a) => n + a.items.length, 0);
 }
@@ -242,91 +231,95 @@ export async function runResponses(windowId: number, backend: AgentBackend = age
   );
   const byId = new Map(answers.flat().map((a) => [a.proposalId, a]));
 
-  await db.$transaction(async (tx) => {
-    for (const p of pending) {
-      const a = byId.get(p.id);
-      await tx.transferProposal.update({
+  // Na ordem das propostas: cada aceite fecha a operação, conferida contra o estado daquele momento.
+  for (const p of pending) {
+    const a = byId.get(p.id);
+    if (!a || !a.accept) {
+      await db.transferProposal.update({
         where: { id: p.id },
-        data: a
-          ? { status: a.accept ? "ACEITA" : "RECUSADA", responseReasoning: a.reasoning, decidedAt: new Date() }
-          : { status: "RECUSADA", responseReasoning: "Sem resposta no prazo.", decidedAt: new Date() },
+        data: { status: "RECUSADA", responseReasoning: a?.reasoning ?? "Sem resposta no prazo.", decidedAt: new Date() },
+      });
+      continue;
+    }
+    try {
+      await db.$transaction((tx) => execute(tx, p.id, window.name));
+      await db.transferProposal.update({ where: { id: p.id }, data: { responseReasoning: a.reasoning } });
+    } catch (error) {
+      await db.transferProposal.update({
+        where: { id: p.id },
+        data: {
+          status: "INVALIDA",
+          responseReasoning: a.reasoning,
+          notes: `Aceita, mas desfeita: ${error instanceof Error ? error.message : error}`,
+          decidedAt: new Date(),
+        },
       });
     }
-    await tx.transferWindow.update({ where: { id: windowId }, data: { phase: "CONFIRMACAO" } });
-  });
+  }
+  await db.transferWindow.update({ where: { id: windowId }, data: { phase: "FIM_CICLO" } });
 }
 
-/** Confirmação do organizador: confere de novo as regras e executa a operação. */
-export async function confirmProposal(proposalId: number) {
-  await db.$transaction(async (tx) => {
-    const row = await tx.transferProposal.findUniqueOrThrow({ where: { id: proposalId }, include: { window: true } });
-    if (row.window.status !== "ABERTA") throw new Error("A janela já foi fechada.");
-    if (row.status !== "ACEITA") throw new Error("Só propostas aceitas podem ser confirmadas.");
-    const p = toProposal(row);
+/** Executa uma operação aceita: confere as regras com o estado atual e move carrinhos e CR. */
+async function execute(tx: Prisma.TransactionClient, proposalId: number, windowName: string) {
+  const row = await tx.transferProposal.findUniqueOrThrow({ where: { id: proposalId } });
+  const p = toProposal(row);
+  const [teams, cars] = await Promise.all([tx.team.findMany({ where: { status: "ATIVA" } }), tx.car.findMany()]);
+  const errors = validateProposal(
+    p,
+    teams.map((t) => ({ id: t.id, cash: t.cash })),
+    cars.map((c) => ({
+      id: c.id,
+      teamId: c.teamId,
+      kind: c.kind === "F1" ? "F1" : "MERCADO",
+      status: c.status === "MANUTENCAO" ? "MANUTENCAO" : "DISPONIVEL",
+      value: valueOf(c),
+    })),
+  );
+  if (errors.length) throw new Error(errors.join(" "));
 
-    const [teams, cars] = await Promise.all([tx.team.findMany({ where: { status: "ATIVA" } }), tx.car.findMany()]);
-    const errors = validateProposal(
-      p,
-      teams.map((t) => ({ id: t.id, cash: t.cash })),
-      cars.map((c) => ({
-        id: c.id,
-        teamId: c.teamId,
-        kind: c.kind === "F1" ? "F1" : "MERCADO",
-        status: c.status === "MANUTENCAO" ? "MANUTENCAO" : "DISPONIVEL",
-        value: valueOf(c),
-      })),
-    );
-    if (errors.length) throw new Error(`A proposta não vale mais: ${errors.join(" ")} Rejeite-a.`);
+  const teamName = (id: number) => teams.find((t) => t.id === id)?.name ?? `#${id}`;
+  const carById = new Map(cars.map((c) => [c.id, c]));
+  const label = describeProposal(row, teamName, (id) => carLabel(carById.get(id)!));
+  const reason = `${windowName}: ${label}`;
+  const values = new Map(newValues(p).map((v) => [v.carId, v.value]));
 
-    const teamName = (id: number) => teams.find((t) => t.id === id)?.name ?? `#${id}`;
-    const carById = new Map(cars.map((c) => [c.id, c]));
-    const label = describeProposal(row, teamName, (id) => carLabel(carById.get(id)!));
-    const reason = `${row.window.name}: ${label}`;
-    const values = new Map(newValues(p).map((v) => [v.carId, v.value]));
-
-    const move = async (carId: number, toTeamId: number | null) => {
-      const car = carById.get(carId)!;
-      const value = values.get(carId);
-      await tx.car.update({ where: { id: carId }, data: { teamId: toTeamId, ...(value !== undefined ? { currentValue: value } : {}) } });
-      await tx.carChange.create({
-        data: { carId, field: "teamId", oldValue: car.teamId === null ? null : String(car.teamId), newValue: toTeamId === null ? null : String(toTeamId), reason },
-      });
-      if (value !== undefined && value !== car.currentValue) {
-        await tx.carChange.create({ data: { carId, field: "currentValue", oldValue: String(car.currentValue), newValue: String(value), reason } });
-      }
-    };
-    if (p.offeredCarId !== null) await move(p.offeredCarId, p.counterpartyId);
-    if (p.requestedCarId !== null) await move(p.requestedCarId, p.proposerId);
-
-    if (p.cash !== 0) {
-      await tx.team.update({ where: { id: p.proposerId }, data: { cash: { decrement: p.cash } } });
-      await tx.transaction.create({ data: { teamId: p.proposerId, type: "TRANSFERENCIA", amount: -p.cash, description: label } });
-      if (p.counterpartyId !== null) {
-        await tx.team.update({ where: { id: p.counterpartyId }, data: { cash: { increment: p.cash } } });
-        await tx.transaction.create({ data: { teamId: p.counterpartyId, type: "TRANSFERENCIA", amount: p.cash, description: label } });
-      }
+  const move = async (carId: number, toTeamId: number) => {
+    const car = carById.get(carId)!;
+    const value = values.get(carId);
+    await tx.car.update({ where: { id: carId }, data: { teamId: toTeamId, ...(value !== undefined ? { currentValue: value } : {}) } });
+    await tx.carChange.create({
+      data: { carId, field: "teamId", oldValue: car.teamId === null ? null : String(car.teamId), newValue: String(toTeamId), reason },
+    });
+    if (value !== undefined && value !== car.currentValue) {
+      await tx.carChange.create({ data: { carId, field: "currentValue", oldValue: String(car.currentValue), newValue: String(value), reason } });
     }
-    await tx.transferProposal.update({ where: { id: proposalId }, data: { status: "CONFIRMADA", decidedAt: new Date() } });
-  });
-}
+  };
+  if (p.offeredCarId !== null) await move(p.offeredCarId, p.counterpartyId);
+  if (p.requestedCarId !== null) await move(p.requestedCarId, p.proposerId);
 
-/** O organizador não confirma a operação. */
-export async function rejectProposal(proposalId: number) {
-  const row = await db.transferProposal.findUniqueOrThrow({ where: { id: proposalId } });
-  if (row.status !== "ACEITA") throw new Error("Só propostas aceitas podem ser rejeitadas.");
-  await db.transferProposal.update({ where: { id: proposalId }, data: { status: "REJEITADA", decidedAt: new Date() } });
+  if (p.cash !== 0) {
+    await tx.team.update({ where: { id: p.proposerId }, data: { cash: { decrement: p.cash } } });
+    await tx.team.update({ where: { id: p.counterpartyId }, data: { cash: { increment: p.cash } } });
+    await tx.transaction.createMany({
+      data: [
+        { teamId: p.proposerId, type: "TRANSFERENCIA", amount: -p.cash, description: label },
+        { teamId: p.counterpartyId, type: "TRANSFERENCIA", amount: p.cash, description: label },
+      ],
+    });
+  }
+  await tx.transferProposal.update({ where: { id: proposalId }, data: { status: "CONCLUIDA", decidedAt: new Date() } });
 }
 
 async function expireOpen(windowId: number) {
   await db.transferProposal.updateMany({
-    where: { windowId, status: { in: ["ACEITA", "PENDENTE"] } },
+    where: { windowId, status: "PENDENTE" },
     data: { status: "EXPIRADA", decidedAt: new Date() },
   });
 }
 
-/** Passa ao próximo ciclo. Aceitas não confirmadas expiram. */
+/** Passa ao próximo ciclo. */
 export async function nextCycle(windowId: number) {
-  const window = await openWindowOrThrow(windowId, "CONFIRMACAO");
+  const window = await openWindowOrThrow(windowId, "FIM_CICLO");
   if (window.cycle >= MAX_CYCLES) throw new Error(`A janela já está no último ciclo (${MAX_CYCLES}). Feche a janela.`);
   await expireOpen(windowId);
   await db.transferWindow.update({ where: { id: windowId }, data: { cycle: window.cycle + 1, phase: "PROPOSTAS" } });

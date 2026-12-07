@@ -3,10 +3,8 @@ import { agentBackend } from "@/agents";
 import { TRANSFER_RULES } from "@/agents/template";
 import {
   closeWindowAction,
-  confirmProposalAction,
   nextCycleAction,
   openWindowAction,
-  rejectProposalAction,
   runProposalsAction,
   runResponsesAction,
 } from "@/app/actions";
@@ -21,10 +19,8 @@ export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, string> = {
   PENDENTE: "aguardando resposta",
-  ACEITA: "aguardando confirmação",
+  CONCLUIDA: "aceita e concluída",
   RECUSADA: "recusada",
-  CONFIRMADA: "confirmada",
-  REJEITADA: "rejeitada pelo organizador",
   EXPIRADA: "expirada",
   INVALIDA: "inválida",
 };
@@ -32,7 +28,7 @@ const STATUS: Record<string, string> = {
 const PHASE: Record<string, string> = {
   PROPOSTAS: "rodada de propostas",
   RESPOSTAS: "rodada de respostas",
-  CONFIRMACAO: "confirmação do organizador",
+  FIM_CICLO: "ciclo concluído",
 };
 
 export default async function MarketPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
@@ -77,7 +73,8 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
             <h2 style={{ marginTop: 0 }}>Janela de transferências fechada</h2>
             <p className="muted">
               {status.concluded} GP(s) concluído(s). A janela abre a cada {WINDOW_EVERY_GPS} GPs concluídos, com até{" "}
-              {MAX_CYCLES} ciclos de propostas e respostas dos agentes.
+              {MAX_CYCLES} ciclos de propostas e respostas dos agentes. Quem recebe a proposta decide, e o aceite conclui a
+              operação.
             </p>
             {status.due !== null ? (
               <form action={openWindowAction}>
@@ -103,7 +100,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                   <SubmitButton pending="Agentes respondendo…">Disparar rodada de respostas</SubmitButton>
                 </form>
               )}
-              {window.phase === "CONFIRMACAO" && window.cycle < MAX_CYCLES && (
+              {window.phase === "FIM_CICLO" && window.cycle < MAX_CYCLES && (
                 <form action={nextCycleAction.bind(null, window.id)}>
                   <button type="submit">Ir para o ciclo {window.cycle + 1}</button>
                 </form>
@@ -113,8 +110,8 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
               </form>
             </div>
             <p className="muted">
-              Motor dos agentes: {backend.label}. Propostas aceitas e não confirmadas expiram ao mudar de ciclo ou fechar a
-              janela.
+              Motor dos agentes: {backend.label}. Só carrinhos de escuderias participam. A operação se conclui quando a
+              escuderia que recebe a proposta aceita.
             </p>
           </>
         )}
@@ -144,21 +141,11 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                       {describeProposal(p, teamName, carName)}
                     </td>
                     <td>
-                      <span className={`badge ${p.status === "CONFIRMADA" ? "done" : ""}`}>{STATUS[p.status]}</span>
-                      {p.status === "ACEITA" && (
-                        <div className="row" style={{ marginTop: 6 }}>
-                          <form action={confirmProposalAction.bind(null, p.id)}>
-                            <button type="submit">Confirmar</button>
-                          </form>
-                          <form action={rejectProposalAction.bind(null, p.id)}>
-                            <button type="submit" className="secondary">Rejeitar</button>
-                          </form>
-                        </div>
-                      )}
+                      <span className={`badge ${p.status === "CONCLUIDA" ? "done" : ""}`}>{STATUS[p.status]}</span>
                     </td>
                     <td>
                       {p.reasoning && <div>{teamName(p.proposerId)}: {p.reasoning}</div>}
-                      {p.responseReasoning && p.counterpartyId !== null && (
+                      {p.responseReasoning && (
                         <div>
                           {teamName(p.counterpartyId)}: {p.responseReasoning}
                         </div>
@@ -184,7 +171,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
               ))}
           </ul>
           <p className="muted">
-            As operações confirmadas aparecem nas transações das <Link href="/equipes">Equipes</Link> e no histórico de
+            As operações concluídas aparecem nas transações das <Link href="/equipes">Equipes</Link> e no histórico de
             cada carrinho.
           </p>
         </section>

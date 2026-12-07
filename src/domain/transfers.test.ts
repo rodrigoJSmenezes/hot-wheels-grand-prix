@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeCarPrice, newValues, validateProposal, windowDue, type MarketCar, type Proposal } from "./transfers";
+import { newValues, validateProposal, windowDue, type MarketCar, type Proposal } from "./transfers";
 
 const car = (id: number, teamId: number | null, over: Partial<MarketCar> = {}): MarketCar => ({
   id,
@@ -59,18 +59,14 @@ describe("validateProposal", () => {
     expect(validateProposal(p, teams, cars)).toEqual([]);
   });
 
-  it("compra carrinho sem equipe pelo valor atual arredondado", () => {
-    expect(freeCarPrice(82)).toBe(85);
-    const p: Proposal = { ...base, counterpartyId: null, kind: "COMPRA_LIVRE", requestedCarId: 20, cash: 85 };
-    expect(validateProposal(p, teams, cars)).toEqual([]);
-    expect(validateProposal({ ...p, cash: 80 }, teams, cars).join()).toContain("85 CR");
+  it("recusa pedir carrinho sem equipe", () => {
+    const p: Proposal = { ...base, kind: "COMPRA", requestedCarId: 20, cash: 85 };
+    expect(validateProposal(p, teams, cars).join()).toContain("não pertence");
   });
 
-  it("libera carrinho só se o elenco continuar no mínimo", () => {
-    const p: Proposal = { ...base, counterpartyId: null, kind: "LIBERACAO", offeredCarId: 2 };
-    expect(validateProposal(p, teams, cars)).toEqual([]);
-    const fromSmall: Proposal = { ...p, proposerId: 2, offeredCarId: 11 };
-    expect(validateProposal(fromSmall, teams, cars).join()).toContain("mínimo é 4");
+  it("recusa negociar com a própria escuderia", () => {
+    const p: Proposal = { ...base, counterpartyId: 1, kind: "VENDA", offeredCarId: 2, cash: -50 };
+    expect(validateProposal(p, teams, cars).join()).toContain("própria");
   });
 
   it("exige 4 disponíveis depois da operação", () => {

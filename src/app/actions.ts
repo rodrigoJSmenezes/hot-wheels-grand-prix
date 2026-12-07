@@ -17,10 +17,8 @@ import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
 import {
   closeWindow,
-  confirmProposal,
   nextCycle,
   openWindow,
-  rejectProposal,
   runProposals,
   runResponses,
 } from "@/server/transfers";
@@ -363,26 +361,8 @@ export async function runResponsesAction(windowId: number) {
   } catch (error) {
     back("/mercado", { erro: message(error) });
   }
-  back("/mercado", { ok: "Respostas recebidas. Confirme ou rejeite as propostas aceitas." });
-}
-
-export async function confirmProposalAction(proposalId: number) {
-  try {
-    await confirmProposal(proposalId);
-  } catch (error) {
-    back("/mercado", { erro: message(error) });
-  }
   revalidatePath("/", "layout");
-  back("/mercado", { ok: "Operação confirmada: carrinhos e caixa atualizados." });
-}
-
-export async function rejectProposalAction(proposalId: number) {
-  try {
-    await rejectProposal(proposalId);
-  } catch (error) {
-    back("/mercado", { erro: message(error) });
-  }
-  back("/mercado", { ok: "Proposta rejeitada." });
+  back("/mercado", { ok: "Respostas recebidas. As propostas aceitas já foram concluídas." });
 }
 
 export async function nextCycleAction(windowId: number) {

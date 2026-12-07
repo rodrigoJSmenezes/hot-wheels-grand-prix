@@ -43,12 +43,13 @@ Sem personalidade própria, a escuderia usa a do agente genérico.
 
 ## Janela de transferências
 
-Na tela **Mercado**, o organizador abre a janela depois do 3.º, 6.º, 9.º... GP concluído. Cada janela tem até
-3 ciclos. Em cada ciclo, o organizador dispara a rodada de propostas (cada agente faz até 2: venda, compra,
-troca, compra de carrinho sem equipe pelo valor atual ou liberação de carrinho) e depois a rodada de respostas
-(cada agente aceita ou recusa o que recebeu). O app recusa propostas que quebrem as regras (elenco de 4 a 6,
-ao menos 4 disponíveis, caixa, múltiplos de 5 CR, carro de F1 fora do mercado) e devolve o motivo ao agente.
-Nada muda sem a confirmação do organizador, que confere as regras de novo antes de executar.
+Na tela **Mercado**, o organizador abre a janela depois do 3.º, 6.º, 9.º... GP concluído. Só carrinhos de
+escuderias participam. Cada janela tem até 3 ciclos. Em cada ciclo, o organizador dispara a rodada de
+propostas (cada agente faz até 2: venda, compra ou troca com outra escuderia) e depois a rodada de respostas.
+A escuderia que recebe a proposta decide pela própria personalidade, e o aceite conclui a operação na hora,
+sem confirmação do organizador. O app recusa propostas que quebrem as regras (elenco de 4 a 6, ao menos 4
+disponíveis, caixa, múltiplos de 5 CR, carro de F1 fora do mercado) e confere tudo de novo no momento do
+aceite.
 
 ## Motores dos agentes
 

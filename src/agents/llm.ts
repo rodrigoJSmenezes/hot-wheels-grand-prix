@@ -59,7 +59,7 @@ const vote = (options: string[]): ToolSpec => ({
   format: `Responda somente com o JSON: {"escuderia": "nome de uma escuderia empatada", "justificativa": "1 a 3 frases"}.`,
 });
 
-const KINDS: ProposalKind[] = ["VENDA", "COMPRA", "TROCA", "COMPRA_LIVRE", "LIBERACAO"];
+const KINDS: ProposalKind[] = ["VENDA", "COMPRA", "TROCA"];
 
 const proposals = (teams: string[]): ToolSpec => ({
   name: "registrar_propostas",
@@ -73,7 +73,7 @@ const proposals = (teams: string[]): ToolSpec => ({
           type: "object",
           properties: {
             tipo: { type: "string", enum: KINDS },
-            escuderia: { ...nullable("string"), description: `Outra escuderia (${teams.join(", ")}). Nulo em COMPRA_LIVRE e LIBERACAO.` },
+            escuderia: { type: "string", enum: teams, description: "Escuderia com quem você negocia." },
             carrinho_oferecido: { ...nullable("integer"), description: "Número (#) do carrinho seu que você entrega. Nulo se não entrega." },
             carrinho_pedido: { ...nullable("integer"), description: "Número (#) do carrinho que você recebe. Nulo se não recebe." },
             cr: { type: "integer", description: "CR que você paga (positivo) ou recebe (negativo). Zero se não há dinheiro." },
@@ -87,7 +87,7 @@ const proposals = (teams: string[]): ToolSpec => ({
     required: ["propostas"],
     additionalProperties: false,
   },
-  format: `Responda somente com o JSON: {"propostas": [{"tipo": "VENDA|COMPRA|TROCA|COMPRA_LIVRE|LIBERACAO", "escuderia": nome ou null, "carrinho_oferecido": número ou null, "carrinho_pedido": número ou null, "cr": inteiro, "justificativa": "texto"}]}. Lista vazia se não quiser propor nada.`,
+  format: `Responda somente com o JSON: {"propostas": [{"tipo": "VENDA|COMPRA|TROCA", "escuderia": nome, "carrinho_oferecido": número ou null, "carrinho_pedido": número ou null, "cr": inteiro, "justificativa": "texto"}]}. Lista vazia se não quiser propor nada.`,
 });
 
 const RESPONSES: ToolSpec = {
@@ -142,7 +142,7 @@ export abstract class LlmAgentBackend implements AgentBackend {
     const list = Array.isArray(out.propostas) ? (out.propostas as Record<string, unknown>[]) : [];
     return list.map((p) => ({
       kind: (KINDS.includes(p.tipo as ProposalKind) ? p.tipo : "VENDA") as ProposalKind,
-      counterpartyName: typeof p.escuderia === "string" ? p.escuderia : null,
+      counterpartyName: String(p.escuderia ?? ""),
       offeredCarId: intOrNull(p.carrinho_oferecido),
       requestedCarId: intOrNull(p.carrinho_pedido),
       cash: typeof p.cr === "number" ? p.cr : NaN,

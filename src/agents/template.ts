@@ -182,17 +182,16 @@ export function buildVoteRequest(ctx: VoteContext): string {
 export const TRANSFER_RULES = `
 REGRAS DA JANELA DE TRANSFERÊNCIAS (valem para todas as escuderias)
 1. A janela abre a cada 3 GPs concluídos e tem até 3 ciclos. Em cada ciclo há uma rodada de propostas e uma de respostas.
-2. Na rodada de propostas, cada escuderia faz até 2 propostas, ou nenhuma. Tipos:
-   - VENDA: você entrega um carrinho seu a outra escuderia e recebe CR.
+2. Só carrinhos de escuderias participam do mercado. Carrinhos sem equipe ficam de fora.
+3. Na rodada de propostas, cada escuderia faz até 2 propostas a outras escuderias, ou nenhuma. Tipos:
+   - VENDA: você entrega um carrinho seu e recebe CR.
    - COMPRA: você pede um carrinho de outra escuderia e paga CR.
    - TROCA: você entrega um carrinho seu e recebe um da outra escuderia, com ou sem CR de diferença.
-   - COMPRA_LIVRE: você compra um carrinho sem equipe pelo valor atual dele (arredondado ao múltiplo de 5).
-   - LIBERACAO: você libera um carrinho seu, que fica sem equipe. Você não recebe CR.
-3. Na rodada de respostas, cada escuderia aceita ou recusa as propostas que recebeu. Não há contraproposta: quem quiser outro valor faz uma nova proposta no ciclo seguinte.
-4. Toda operação só vale com o aceite da outra parte (quando houver) e a confirmação do organizador.
-5. Depois da operação, cada escuderia envolvida deve ter de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos (contando o de F1), ao menos 4 disponíveis (fora de manutenção) e caixa não negativo.
-6. Valores em múltiplos de ${BID_STEP} CR, sem preço mínimo nem máximo entre escuderias. O carro de F1 não é negociável.
-7. O carrinho vendido ou comprado passa a valer o preço pago. Carrinho em manutenção pode ser vendido, e o vendedor pode embutir o custo da manutenção (50 CR) no preço.
+4. Ao propor, você já se compromete: se a outra escuderia aceitar, a operação está fechada na hora.
+5. Na rodada de respostas, cada escuderia aceita ou recusa as propostas que recebeu, de acordo com a sua personalidade e os seus interesses. Aceitar fecha a operação. Não há contraproposta: quem quiser outro valor faz uma nova proposta no ciclo seguinte.
+6. Depois da operação, cada escuderia envolvida deve ter de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos (contando o de F1), ao menos 4 disponíveis (fora de manutenção) e caixa não negativo. Se uma operação aceita quebrar essas regras naquele momento, ela é desfeita automaticamente.
+7. Valores em múltiplos de ${BID_STEP} CR, sem preço mínimo nem máximo. O carro de F1 não é negociável.
+8. O carrinho vendido ou comprado passa a valer o preço pago. Carrinho em manutenção pode ser vendido, e o vendedor pode embutir o custo da manutenção (50 CR) no preço.
 `.trim();
 
 export interface MarketCarSheet extends CarSheet {
@@ -209,7 +208,6 @@ export interface ProposalContext {
   window: { name: string; cycle: number; maxCycles: number; maxProposals: number };
   me: { cash: number; squad: MarketCarSheet[] };
   others: MarketTeamSheet[];
-  free: (MarketCarSheet & { price: number })[];
   /** Propostas anteriores desta janela, já com o desfecho. */
   history: string[];
   /** Motivos de recusa das propostas inválidas da tentativa anterior. */
@@ -254,9 +252,6 @@ export function buildProposalRequest(ctx: ProposalContext): string {
       ...t.squad.map((c) => `- ${marketCarLine(c)}`),
     ]),
     "",
-    "CARRINHOS SEM EQUIPE",
-    ctx.free.length ? ctx.free.map((c) => `- ${marketCarLine(c)}\n    Preço de compra: ${c.price} CR`).join("\n") : "Nenhum.",
-    "",
     "PROPOSTAS ANTERIORES NESTA JANELA",
     ctx.history.length ? ctx.history.map((h) => `- ${h}`).join("\n") : "Nenhuma ainda.",
   ];
@@ -283,6 +278,6 @@ export function buildResponseRequest(ctx: ResponseContext): string {
       (p) => `- Proposta ${p.id}, da ${p.fromTeam}: ${p.description}${p.reasoning ? `\n    Mensagem da ${p.fromTeam}: ${p.reasoning}` : ""}`,
     ),
     "",
-    "Aceite ou recuse cada proposta, de acordo com a sua personalidade e os interesses da escuderia, e registre com a ferramenta registrar_respostas.",
+    "Aceite ou recuse cada proposta, de acordo com a sua personalidade e os interesses da escuderia. Aceitar fecha a operação na hora. Registre com a ferramenta registrar_respostas.",
   ].join("\n");
 }

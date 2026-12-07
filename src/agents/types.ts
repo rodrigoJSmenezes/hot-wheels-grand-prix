@@ -15,7 +15,7 @@ export interface VoteDecision {
 /** Proposta como o agente a envia: escuderia por nome, carrinhos por número. */
 export interface ProposalDecision {
   kind: ProposalKind;
-  counterpartyName: string | null;
+  counterpartyName: string;
   offeredCarId: number | null;
   requestedCarId: number | null;
   cash: number;

@@ -41,22 +41,18 @@ export class SimulatedAgentBackend implements AgentBackend {
     return { choiceTeamName: sorted[0].teamName, reasoning: "Vota na escuderia com o menor elenco." };
   }
 
-  /** Compra o carrinho sem equipe mais barato que couber no caixa, às vezes. */
+  /** Às vezes oferece comprar o carrinho mais barato de uma escuderia com elenco folgado. */
   async propose(identity: AgentIdentity, ctx: ProposalContext): Promise<ProposalDecision[]> {
     if (ctx.me.squad.length >= MAX_SQUAD) return [];
-    const options = ctx.free.filter((c) => c.price <= ctx.me.cash).sort((a, b) => a.price - b.price);
-    const pick = options.find((c) => stable(`${identity.teamName}|${c.id}|${ctx.window.cycle}`) > 0.6);
-    if (!pick) return [];
-    return [
-      {
-        kind: "COMPRA_LIVRE",
-        counterpartyName: null,
-        offeredCarId: null,
-        requestedCarId: pick.id,
-        cash: pick.price,
-        reasoning: `Compra do ${pick.name} sem equipe por ${pick.price} CR.`,
-      },
-    ];
+    for (const other of ctx.others) {
+      if (other.squad.length <= MIN_SQUAD) continue;
+      const car = other.squad.filter((c) => c.kind !== "F1").sort((a, b) => (a.currentValue || a.initialPrice) - (b.currentValue || b.initialPrice))[0];
+      if (!car || stable(`${identity.teamName}|${car.id}|${ctx.window.cycle}`) < 0.7) continue;
+      const price = Math.ceil(((car.currentValue || car.initialPrice) + 10) / 5) * 5;
+      if (price > ctx.me.cash) continue;
+      return [{ kind: "COMPRA", counterpartyName: other.teamName, offeredCarId: null, requestedCarId: car.id, cash: price, reasoning: `Oferta de ${price} CR pelo ${car.name}.` }];
+    }
+    return [];
   }
 
   /** Aceita quando recebe ao menos o valor do carrinho que entrega. */

@@ -249,7 +249,7 @@ model TransferWindow {
   afterGps   Int
   name       String
   status     String             @default("ABERTA") // ABERTA | FECHADA
-  /// Ciclo atual (1 a 3) e fase: PROPOSTAS | RESPOSTAS | CONFIRMACAO
+  /// Ciclo atual (1 a 3) e fase: PROPOSTAS | RESPOSTAS | FIM_CICLO
   cycle      Int                @default(1)
   phase      String             @default("PROPOSTAS")
   createdAt  DateTime           @default(now())
@@ -259,21 +259,21 @@ model TransferWindow {
   @@unique([seasonId, afterGps])
 }
 
-/// Proposta de um agente. Vista do proponente: entrega offeredCar, recebe requestedCar
+/// Proposta de um agente a outra escuderia. Vista do proponente: entrega offeredCar, recebe requestedCar
 /// e paga `cash` à outra escuderia (negativo = recebe).
 model TransferProposal {
   id                Int            @id @default(autoincrement())
   windowId          Int
   window            TransferWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
   cycle             Int
-  kind              String // VENDA | COMPRA | TROCA | COMPRA_LIVRE | LIBERACAO
+  kind              String // VENDA | COMPRA | TROCA
   proposerId        Int
-  counterpartyId    Int?
+  counterpartyId    Int
   offeredCarId      Int?
   requestedCarId    Int?
   cash              Int            @default(0)
-  /// PENDENTE (aguarda a outra escuderia) | ACEITA (aguarda o organizador) | RECUSADA
-  /// | CONFIRMADA | REJEITADA (pelo organizador) | EXPIRADA
+  /// PENDENTE (aguarda a outra escuderia) | CONCLUIDA (aceita e executada) | RECUSADA
+  /// | INVALIDA (quebra as regras) | EXPIRADA
   status            String
   reasoning         String?
   responseReasoning String?
