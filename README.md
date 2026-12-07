@@ -27,7 +27,7 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
   as 6 equipes com 1.000 CR, a Ferrari histórica, o histórico da temporada anterior, as modalidades, os
   circuitos e os GPs planejados. Para transformar o banco atual na carga inicial, rode `npm run db:snapshot`.
 
-Ainda não estão aqui: negociações entre equipes, Hall da Fama, API e servidor MCP para os agentes.
+Ainda não estão aqui: Hall da Fama, API e servidor MCP para os agentes.
 
 ## Leilão com agentes de IA
 
@@ -40,6 +40,18 @@ do organizador para transferir o carrinho e debitar o caixa.
 Todos os agentes usam o mesmo template (`src/agents/template.ts`): as regras do leilão são iguais para
 todos, e só mudam o nome da escuderia, o nome do agente e a personalidade, editáveis na tela **Equipes**.
 Sem personalidade própria, a escuderia usa a do agente genérico.
+
+## Janela de transferências
+
+Na tela **Mercado**, o organizador abre a janela depois do 3.º, 6.º, 9.º... GP concluído. Só carrinhos de
+escuderias participam. Cada janela tem até 3 ciclos. Em cada ciclo, o organizador dispara a rodada de
+propostas (cada agente faz até 2: venda, compra ou troca com outra escuderia) e depois a rodada de respostas.
+A escuderia que recebe a proposta decide pela própria personalidade, e o aceite conclui a operação na hora,
+sem confirmação do organizador. O app recusa propostas que quebrem as regras (elenco de 4 a 6, ao menos 4
+disponíveis, caixa, múltiplos de 5 CR, carro de F1 fora do mercado) e confere tudo de novo no momento do
+aceite.
+
+## Motores dos agentes
 
 Os agentes rodam na API do Claude (modelo `claude-opus-5-5`, com o fallback do servidor ligado para o caso
 de o modelo recusar um pedido). Para autenticar, rode `ant auth login` uma vez nesta máquina, ou defina
@@ -70,6 +82,7 @@ npm run dev     # abre em http://localhost:3000
 | --- | --- |
 | `src/domain/rules.ts` | Motor de regras puro (pontos, prêmios, sorteio, manutenção), com testes |
 | `src/domain/auction.ts` | Regras puras do leilão (lances, obrigações, apuração, desempate), com testes |
+| `src/domain/transfers.ts` | Regras puras da janela de transferências, com testes |
 | `src/agents/` | Template genérico do agente, motor Claude e motor simulado |
 | `src/server/` | Acesso ao banco e casos de uso (carrinhos, GPs, classificações) |
 | `src/app/` | Telas (Next.js App Router) e ações de formulário |

@@ -4,8 +4,9 @@
  */
 import { minimumBid } from "@/domain/auction";
 import { MIN_SQUAD } from "@/domain/rules";
-import type { AgentIdentity, BidContext, VoteContext } from "./template";
-import type { AgentBackend, BidDecision, VoteDecision } from "./types";
+import { MAX_SQUAD } from "@/domain/rules";
+import type { AgentIdentity, BidContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+import type { AgentBackend, BidDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
 
 /** Número estável em [0, 1) a partir de um texto, para variar as decisões sem sorteio. */
 function stable(text: string): number {
@@ -38,5 +39,27 @@ export class SimulatedAgentBackend implements AgentBackend {
   async vote(identity: AgentIdentity, ctx: VoteContext): Promise<VoteDecision> {
     const sorted = [...ctx.tied].sort((a, b) => a.squadSize - b.squadSize || stable(identity.teamName + a.teamName) - stable(identity.teamName + b.teamName));
     return { choiceTeamName: sorted[0].teamName, reasoning: "Vota na escuderia com o menor elenco." };
+  }
+
+  /** Às vezes oferece comprar o carrinho mais barato de uma escuderia com elenco folgado. */
+  async propose(identity: AgentIdentity, ctx: ProposalContext): Promise<ProposalDecision[]> {
+    if (ctx.me.squad.length >= MAX_SQUAD) return [];
+    for (const other of ctx.others) {
+      if (other.squad.length <= MIN_SQUAD) continue;
+      const car = other.squad.filter((c) => c.kind !== "F1").sort((a, b) => (a.currentValue || a.initialPrice) - (b.currentValue || b.initialPrice))[0];
+      if (!car || stable(`${identity.teamName}|${car.id}|${ctx.window.cycle}`) < 0.7) continue;
+      const price = Math.ceil(((car.currentValue || car.initialPrice) + 10) / 5) * 5;
+      if (price > ctx.me.cash) continue;
+      return [{ kind: "COMPRA", counterpartyName: other.teamName, offeredCarId: null, requestedCarId: car.id, cash: price, reasoning: `Oferta de ${price} CR pelo ${car.name}.` }];
+    }
+    return [];
+  }
+
+  /** Aceita quando recebe ao menos o valor do carrinho que entrega. */
+  async respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]> {
+    return ctx.incoming.map((p) => {
+      const accept = stable(`${identity.teamName}|${p.id}`) > 0.5;
+      return { proposalId: p.id, accept, reasoning: accept ? "Proposta aceitável." : "Prefere manter o elenco." };
+    });
   }
 }

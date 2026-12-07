@@ -174,3 +174,110 @@ export function buildVoteRequest(ctx: VoteContext): string {
     "Vote de acordo com a sua personalidade e os interesses da sua escuderia, e registre com a ferramenta registrar_voto.",
   ].join("\n");
 }
+
+// ---------------------------------------------------------------------------
+// Janela de transferências
+// ---------------------------------------------------------------------------
+
+export const TRANSFER_RULES = `
+REGRAS DA JANELA DE TRANSFERÊNCIAS (valem para todas as escuderias)
+1. A janela abre a cada 3 GPs concluídos e tem até 3 ciclos. Em cada ciclo há uma rodada de propostas e uma de respostas.
+2. Só carrinhos de escuderias participam do mercado. Carrinhos sem equipe ficam de fora.
+3. Na rodada de propostas, cada escuderia faz até 2 propostas a outras escuderias, ou nenhuma. Tipos:
+   - VENDA: você entrega um carrinho seu e recebe CR.
+   - COMPRA: você pede um carrinho de outra escuderia e paga CR.
+   - TROCA: você entrega um carrinho seu e recebe um da outra escuderia, com ou sem CR de diferença.
+4. Ao propor, você já se compromete: se a outra escuderia aceitar, a operação está fechada na hora.
+5. Na rodada de respostas, cada escuderia aceita ou recusa as propostas que recebeu, de acordo com a sua personalidade e os seus interesses. Aceitar fecha a operação. Não há contraproposta: quem quiser outro valor faz uma nova proposta no ciclo seguinte.
+6. Depois da operação, cada escuderia envolvida deve ter de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos (contando o de F1), ao menos 4 disponíveis (fora de manutenção) e caixa não negativo. Se uma operação aceita quebrar essas regras naquele momento, ela é desfeita automaticamente.
+7. Valores em múltiplos de ${BID_STEP} CR, sem preço mínimo nem máximo. O carro de F1 não é negociável.
+8. O carrinho vendido ou comprado passa a valer o preço pago. Carrinho em manutenção pode ser vendido, e o vendedor pode embutir o custo da manutenção (50 CR) no preço.
+`.trim();
+
+export interface MarketCarSheet extends CarSheet {
+  id: number;
+}
+
+export interface MarketTeamSheet {
+  teamName: string;
+  cash: number;
+  squad: MarketCarSheet[];
+}
+
+export interface ProposalContext {
+  window: { name: string; cycle: number; maxCycles: number; maxProposals: number };
+  me: { cash: number; squad: MarketCarSheet[] };
+  others: MarketTeamSheet[];
+  /** Propostas anteriores desta janela, já com o desfecho. */
+  history: string[];
+  /** Motivos de recusa das propostas inválidas da tentativa anterior. */
+  previousErrors?: string[];
+}
+
+export interface IncomingProposal {
+  id: number;
+  fromTeam: string;
+  description: string;
+  reasoning: string | null;
+}
+
+export interface ResponseContext {
+  window: { name: string; cycle: number };
+  me: { cash: number; squad: MarketCarSheet[] };
+  incoming: IncomingProposal[];
+}
+
+/** Prompt de sistema na janela: o mesmo template, com as regras de transferência. */
+export function buildMarketSystemPrompt(identity: AgentIdentity): string {
+  return `${buildSystemPrompt(identity)}
+
+${TRANSFER_RULES}`;
+}
+
+function marketCarLine(car: MarketCarSheet): string {
+  return `#${car.id} ${carSheet(car).replace(/\n/g, "\n    ")}`;
+}
+
+export function buildProposalRequest(ctx: ProposalContext): string {
+  const sections = [
+    `${ctx.window.name.toUpperCase()}: CICLO ${ctx.window.cycle} DE ${ctx.window.maxCycles}, RODADA DE PROPOSTAS`,
+    "",
+    "SUA ESCUDERIA",
+    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length} carrinhos (de ${MIN_SQUAD} a ${MAX_SQUAD}).`,
+    ...ctx.me.squad.map((c) => `- ${marketCarLine(c)}`),
+    "",
+    "OUTRAS ESCUDERIAS",
+    ...ctx.others.flatMap((t) => [
+      `${t.teamName} (caixa ${t.cash} CR, ${t.squad.length} carrinhos):`,
+      ...t.squad.map((c) => `- ${marketCarLine(c)}`),
+    ]),
+    "",
+    "PROPOSTAS ANTERIORES NESTA JANELA",
+    ctx.history.length ? ctx.history.map((h) => `- ${h}`).join("\n") : "Nenhuma ainda.",
+  ];
+  if (ctx.previousErrors?.length) {
+    sections.push("", "SUAS PROPOSTAS ANTERIORES FORAM RECUSADAS PELAS REGRAS:", ...ctx.previousErrors.map((e) => `- ${e}`), "Envie de novo, corrigidas, ou desista delas.");
+  }
+  sections.push(
+    "",
+    `Decida até ${ctx.window.maxProposals} propostas, ou nenhuma, e registre com a ferramenta registrar_propostas. Identifique carrinhos pelo número (#) e escuderias pelo nome. No campo cr, use positivo para o que você paga e negativo para o que você recebe.`,
+  );
+  return sections.join("\n");
+}
+
+export function buildResponseRequest(ctx: ResponseContext): string {
+  return [
+    `${ctx.window.name.toUpperCase()}: CICLO ${ctx.window.cycle}, RODADA DE RESPOSTAS`,
+    "",
+    "SUA ESCUDERIA",
+    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length} carrinhos.`,
+    ...ctx.me.squad.map((c) => `- ${marketCarLine(c)}`),
+    "",
+    "PROPOSTAS RECEBIDAS",
+    ...ctx.incoming.map(
+      (p) => `- Proposta ${p.id}, da ${p.fromTeam}: ${p.description}${p.reasoning ? `\n    Mensagem da ${p.fromTeam}: ${p.reasoning}` : ""}`,
+    ),
+    "",
+    "Aceite ou recuse cada proposta, de acordo com a sua personalidade e os interesses da escuderia. Aceitar fecha a operação na hora. Registre com a ferramenta registrar_respostas.",
+  ].join("\n");
+}

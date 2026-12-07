@@ -5,8 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { buildBidRequest, buildSystemPrompt, buildVoteRequest, type AgentIdentity, type BidContext, type VoteContext } from "./template";
-import type { AgentBackend, BidDecision, VoteDecision } from "./types";
+import { LlmAgentBackend, type ToolSpec } from "./llm";
 
 /** Falha que impede qualquer agente de rodar (CLI ausente, sem login). Interrompe o lote. */
 export class ClaudeCodeSetupError extends Error {}
@@ -15,29 +14,6 @@ export class ClaudeCodeSetupError extends Error {}
 export class ClaudeCodeTimeoutError extends Error {}
 
 const TIMEOUT_MS = 180_000;
-
-const BID_SCHEMA = {
-  type: "object",
-  properties: {
-    decisao: { type: "string", enum: ["OFERTA", "ABSTENCAO"] },
-    valor: { anyOf: [{ type: "integer" }, { type: "null" }] },
-    justificativa: { type: "string" },
-  },
-  required: ["decisao", "valor", "justificativa"],
-  additionalProperties: false,
-};
-
-function voteSchema(options: string[]) {
-  return {
-    type: "object",
-    properties: { escuderia: { type: "string", enum: options }, justificativa: { type: "string" } },
-    required: ["escuderia", "justificativa"],
-    additionalProperties: false,
-  };
-}
-
-const BID_FORMAT = `Responda somente com o JSON do lance: {"decisao": "OFERTA" ou "ABSTENCAO", "valor": número inteiro em CR ou null na abstenção, "justificativa": "1 a 3 frases"}.`;
-const VOTE_FORMAT = `Responda somente com o JSON do voto: {"escuderia": "nome de uma escuderia empatada", "justificativa": "1 a 3 frases"}.`;
 
 /** Lê a saída de `claude -p --output-format json`. */
 export function parseClaudeCodeOutput(stdout: string): Record<string, unknown> {
@@ -60,21 +36,22 @@ export function parseClaudeCodeOutput(stdout: string): Record<string, unknown> {
   return JSON.parse(match[0]);
 }
 
-export class ClaudeCodeAgentBackend implements AgentBackend {
+export class ClaudeCodeAgentBackend extends LlmAgentBackend {
   readonly label: string;
 
   constructor(
     private command = process.env.AGENTES_CLAUDE_CMD || "claude",
     private model = process.env.AGENTES_MODELO || "",
   ) {
+    super();
     this.label = `Claude Code local${model ? ` (${model})` : ""}`;
   }
 
-  private run(system: string, prompt: string, schema: object): Promise<Record<string, unknown>> {
+  protected ask(system: string, prompt: string, tool: ToolSpec): Promise<Record<string, unknown>> {
     const args = [
       "-p",
       "--output-format", "json",
-      "--json-schema", JSON.stringify(schema),
+      "--json-schema", JSON.stringify(tool.schema),
       "--system-prompt", system,
       "--tools", "",
       "--strict-mcp-config",
@@ -112,21 +89,7 @@ export class ClaudeCodeAgentBackend implements AgentBackend {
           } else reject(error);
         }
       });
-      child.stdin.end(prompt);
+      child.stdin.end(`${prompt}\n\n${tool.format}`);
     });
-  }
-
-  async bid(identity: AgentIdentity, ctx: BidContext): Promise<BidDecision> {
-    const out = await this.run(buildSystemPrompt(identity), `${buildBidRequest(ctx)}\n\n${BID_FORMAT}`, BID_SCHEMA);
-    return {
-      amount: out.decisao === "OFERTA" ? (typeof out.valor === "number" ? out.valor : NaN) : null,
-      reasoning: String(out.justificativa ?? ""),
-    };
-  }
-
-  async vote(identity: AgentIdentity, ctx: VoteContext): Promise<VoteDecision> {
-    const options = ctx.tied.map((t) => t.teamName);
-    const out = await this.run(buildSystemPrompt(identity), `${buildVoteRequest(ctx)}\n\n${VOTE_FORMAT}`, voteSchema(options));
-    return { choiceTeamName: String(out.escuderia), reasoning: String(out.justificativa ?? "") };
   }
 }
