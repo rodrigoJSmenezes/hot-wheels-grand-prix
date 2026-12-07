@@ -4,8 +4,9 @@
  */
 import { minimumBid } from "@/domain/auction";
 import { MIN_SQUAD } from "@/domain/rules";
-import type { AgentIdentity, BidContext, VoteContext } from "./template";
-import type { AgentBackend, BidDecision, VoteDecision } from "./types";
+import { MAX_SQUAD } from "@/domain/rules";
+import type { AgentIdentity, BidContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+import type { AgentBackend, BidDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
 
 /** Número estável em [0, 1) a partir de um texto, para variar as decisões sem sorteio. */
 function stable(text: string): number {
@@ -38,5 +39,31 @@ export class SimulatedAgentBackend implements AgentBackend {
   async vote(identity: AgentIdentity, ctx: VoteContext): Promise<VoteDecision> {
     const sorted = [...ctx.tied].sort((a, b) => a.squadSize - b.squadSize || stable(identity.teamName + a.teamName) - stable(identity.teamName + b.teamName));
     return { choiceTeamName: sorted[0].teamName, reasoning: "Vota na escuderia com o menor elenco." };
+  }
+
+  /** Compra o carrinho sem equipe mais barato que couber no caixa, às vezes. */
+  async propose(identity: AgentIdentity, ctx: ProposalContext): Promise<ProposalDecision[]> {
+    if (ctx.me.squad.length >= MAX_SQUAD) return [];
+    const options = ctx.free.filter((c) => c.price <= ctx.me.cash).sort((a, b) => a.price - b.price);
+    const pick = options.find((c) => stable(`${identity.teamName}|${c.id}|${ctx.window.cycle}`) > 0.6);
+    if (!pick) return [];
+    return [
+      {
+        kind: "COMPRA_LIVRE",
+        counterpartyName: null,
+        offeredCarId: null,
+        requestedCarId: pick.id,
+        cash: pick.price,
+        reasoning: `Compra do ${pick.name} sem equipe por ${pick.price} CR.`,
+      },
+    ];
+  }
+
+  /** Aceita quando recebe ao menos o valor do carrinho que entrega. */
+  async respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]> {
+    return ctx.incoming.map((p) => {
+      const accept = stable(`${identity.teamName}|${p.id}`) > 0.5;
+      return { proposalId: p.id, accept, reasoning: accept ? "Proposta aceitável." : "Prefere manter o elenco." };
+    });
   }
 }

@@ -170,7 +170,7 @@ model Transaction {
   id          Int      @id @default(autoincrement())
   teamId      Int
   team        Team     @relation(fields: [teamId], references: [id])
-  type        String // PREMIO_GP | INVESTIMENTO | LEILAO | VENDA | PREMIO_CONSTRUTORES | AJUSTE
+  type        String // PREMIO_GP | INVESTIMENTO | LEILAO | VENDA | TRANSFERENCIA | PREMIO_CONSTRUTORES | AJUSTE
   amount      Int
   gpId        Int?
   carId       Int?
@@ -239,4 +239,46 @@ model TieVote {
   createdAt    DateTime   @default(now())
 
   @@unique([lotId, voterTeamId])
+}
+
+/// Janela de transferências: aberta pelo organizador a cada 3 GPs concluídos.
+model TransferWindow {
+  id         Int                @id @default(autoincrement())
+  seasonId   Int
+  /// GPs concluídos quando a janela abriu (3, 6, 9...).
+  afterGps   Int
+  name       String
+  status     String             @default("ABERTA") // ABERTA | FECHADA
+  /// Ciclo atual (1 a 3) e fase: PROPOSTAS | RESPOSTAS | CONFIRMACAO
+  cycle      Int                @default(1)
+  phase      String             @default("PROPOSTAS")
+  createdAt  DateTime           @default(now())
+  closedAt   DateTime?
+  proposals  TransferProposal[]
+
+  @@unique([seasonId, afterGps])
+}
+
+/// Proposta de um agente. Vista do proponente: entrega offeredCar, recebe requestedCar
+/// e paga `cash` à outra escuderia (negativo = recebe).
+model TransferProposal {
+  id                Int            @id @default(autoincrement())
+  windowId          Int
+  window            TransferWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
+  cycle             Int
+  kind              String // VENDA | COMPRA | TROCA | COMPRA_LIVRE | LIBERACAO
+  proposerId        Int
+  counterpartyId    Int?
+  offeredCarId      Int?
+  requestedCarId    Int?
+  cash              Int            @default(0)
+  /// PENDENTE (aguarda a outra escuderia) | ACEITA (aguarda o organizador) | RECUSADA
+  /// | CONFIRMADA | REJEITADA (pelo organizador) | EXPIRADA
+  status            String
+  reasoning         String?
+  responseReasoning String?
+  /// Motivo de recusa automática (regras) ou observações.
+  notes             String?
+  createdAt         DateTime       @default(now())
+  decidedAt         DateTime?
 }

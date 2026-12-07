@@ -15,6 +15,15 @@ import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars"
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
+import {
+  closeWindow,
+  confirmProposal,
+  nextCycle,
+  openWindow,
+  rejectProposal,
+  runProposals,
+  runResponses,
+} from "@/server/transfers";
 
 function text(form: FormData, key: string): string | null {
   const value = String(form.get(key) ?? "").trim();
@@ -326,4 +335,70 @@ export async function closeAuctionAction(auctionId: number) {
     back("/leilao", { erro: message(error) });
   }
   back("/leilao", { ok: "Leilão encerrado." });
+}
+
+export async function openWindowAction() {
+  try {
+    await openWindow();
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  revalidatePath("/mercado");
+  back("/mercado", { ok: "Janela de transferências aberta. Dispare a rodada de propostas." });
+}
+
+export async function runProposalsAction(windowId: number) {
+  let count: number;
+  try {
+    count = await runProposals(windowId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  back("/mercado", { ok: `Rodada de propostas concluída: ${count} proposta(s).` });
+}
+
+export async function runResponsesAction(windowId: number) {
+  try {
+    await runResponses(windowId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  back("/mercado", { ok: "Respostas recebidas. Confirme ou rejeite as propostas aceitas." });
+}
+
+export async function confirmProposalAction(proposalId: number) {
+  try {
+    await confirmProposal(proposalId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/mercado", { ok: "Operação confirmada: carrinhos e caixa atualizados." });
+}
+
+export async function rejectProposalAction(proposalId: number) {
+  try {
+    await rejectProposal(proposalId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  back("/mercado", { ok: "Proposta rejeitada." });
+}
+
+export async function nextCycleAction(windowId: number) {
+  try {
+    await nextCycle(windowId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  back("/mercado", { ok: "Novo ciclo aberto. Dispare a rodada de propostas." });
+}
+
+export async function closeWindowAction(windowId: number) {
+  try {
+    await closeWindow(windowId);
+  } catch (error) {
+    back("/mercado", { erro: message(error) });
+  }
+  back("/mercado", { ok: "Janela fechada." });
 }

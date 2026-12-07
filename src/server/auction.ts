@@ -2,10 +2,8 @@
  * Serviço do leilão: dispara o leilão, abre os lotes um por vez, coleta os lances
  * dos agentes, apura, desempata e registra a venda depois da confirmação do organizador.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { agentBackend, type AgentBackend, type BidDecision } from "@/agents";
-import { ClaudeCodeSetupError, ClaudeCodeTimeoutError } from "@/agents/claude-code";
-import type { AgentIdentity, BidContext, CarSheet, RivalSheet } from "@/agents/template";
+import type { AgentIdentity, BidContext, RivalSheet } from "@/agents/template";
 import {
   auctionOrder,
   bidObligation,
@@ -20,6 +18,7 @@ import {
   type Obligation,
 } from "@/domain/auction";
 import { MAX_SQUAD } from "@/domain/rules";
+import { AgentSetupError, isSetupError, isTimeout, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
 
@@ -51,39 +50,15 @@ function identityOf(team: { name: string; agentName: string | null; agentPersona
 
 /** Tudo o que os agentes precisam saber neste momento do leilão. */
 async function loadState(auctionId: number) {
-  const season = await db.season.findFirst({ where: { status: "ATIVA" }, orderBy: { id: "desc" } });
-  const [teams, cars, results, lots] = await Promise.all([
+  const [teams, { cars, sheet }, lots] = await Promise.all([
     db.team.findMany({ where: { status: "ATIVA" }, orderBy: { name: "asc" } }),
-    db.car.findMany({ include: { historicTeams: true, historicSeasons: true } }),
-    season ? db.gpResult.findMany({ where: { gp: { seasonId: season.id } } }) : Promise.resolve([]),
+    loadCarSheets(),
     db.auctionLot.findMany({
       where: { auctionId },
       include: { car: true, bids: true },
       orderBy: { order: "asc" },
     }),
   ]);
-
-  const points = new Map<number, number>();
-  for (const r of results) points.set(r.carId, (points.get(r.carId) ?? 0) + r.points);
-
-  const sheet = (car: (typeof cars)[number]): CarSheet => ({
-    name: car.name,
-    color: car.color,
-    kind: car.kind,
-    age: car.age,
-    efficiency: car.efficiency,
-    lastRestoration: car.lastRestoration?.toISOString().slice(0, 10) ?? null,
-    status: car.status,
-    currentValue: car.currentValue,
-    initialPrice: car.initialPrice,
-    personality: car.personality,
-    notes: car.notes,
-    historicTeams: car.historicTeams.map((h) => `${h.teamName} (${h.season})`),
-    historicSeasons: car.historicSeasons.map(
-      (h) => `${h.season}: ${h.points} pts${h.position ? `, ${h.position}.º` : ""}${h.title ? `, ${h.title}` : ""}`,
-    ),
-    seasonPoints: points.get(car.id) ?? 0,
-  });
 
   const carById = new Map(cars.map((c) => [c.id, c]));
   const squadOf = (teamId: number) => cars.filter((c) => c.teamId === teamId);
@@ -115,19 +90,6 @@ function abstainedLastLot(state: State, lotOrder: number, teamId: number): boole
   return !!bid && bid.amount === null && !bid.exempt;
 }
 
-class AgentSetupError extends Error {}
-
-/** Erro que impede o lote (credenciais, rede, modelo inexistente) e não só um agente atrasado. */
-function isSetupError(error: unknown): boolean {
-  if (error instanceof ClaudeCodeSetupError) return true;
-  if (error instanceof Anthropic.APIConnectionTimeoutError) return false;
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return true;
-  if (error instanceof Anthropic.NotFoundError || error instanceof Anthropic.BadRequestError) return true;
-  if (error instanceof Anthropic.PaymentRequiredError || error instanceof Anthropic.CredentialsError) return true;
-  if (error instanceof Anthropic.APIConnectionError) return true;
-  return error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
-}
-
 interface CollectedBid {
   teamId: number;
   amount: number | null;
@@ -155,8 +117,8 @@ async function collectBid(
     try {
       decision = await backend.bid(identity, { ...ctx, previousError: refused.at(-1) });
     } catch (error) {
-      if (isSetupError(error)) throw new AgentSetupError(error instanceof Error ? error.message : String(error));
-      const why = error instanceof Anthropic.APIConnectionTimeoutError || error instanceof ClaudeCodeTimeoutError ? "Sem lance no prazo." : `Falha do agente: ${error instanceof Error ? error.message : error}`;
+      if (isSetupError(error)) throw new AgentSetupError(error);
+      const why = isTimeout(error) ? "Sem lance no prazo." : `Falha do agente: ${error instanceof Error ? error.message : error}`;
       return { ...base, amount: null, exempt: false, source: "AUTOMATICO", reasoning: `${why} Conta como abstenção.`, notes: refused.join(" | ") || null };
     }
     const errors = validateBid(decision.amount, bidder, startPrice);
@@ -209,19 +171,9 @@ export async function runNextLot(auctionId: number, backend: AgentBackend = agen
     return { team, bidder, obligation, ctx };
   });
 
-  let bids: CollectedBid[];
-  try {
-    bids = await Promise.all(
-      plans.map((p) => collectBid(backend, identityOf(p.team), p.bidder, p.obligation, p.ctx, lot.startPrice)),
-    );
-  } catch (error) {
-    if (error instanceof AgentSetupError) {
-      throw new Error(
-        `Os agentes não conseguiram acessar o Claude (${error.message}). Confira as credenciais (ant auth login ou ANTHROPIC_API_KEY), o login do Claude Code no modo claude-code, ou use AGENTES_MODO=simulado.`,
-      );
-    }
-    throw error;
-  }
+  const bids = await Promise.all(
+    plans.map((p) => collectBid(backend, identityOf(p.team), p.bidder, p.obligation, p.ctx, lot.startPrice)),
+  );
 
   await db.$transaction(async (tx) => {
     await tx.bid.createMany({ data: bids.map((b) => ({ ...b, lotId: lot.id })) });
