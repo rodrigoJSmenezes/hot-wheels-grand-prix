@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { DEFAULT_PERSONALITY } from "@/agents/template";
+import { updateTeamAgentAction } from "@/app/actions";
+import { Flash } from "@/components/Flash";
 import { MAX_SQUAD, MIN_SQUAD } from "@/domain/rules";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeamsPage() {
+export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
+  const flash = await searchParams;
   const teams = await db.team.findMany({
     where: { status: "ATIVA" },
     include: {
@@ -18,6 +22,7 @@ export default async function TeamsPage() {
   return (
     <>
       <h1>Equipes</h1>
+      <Flash {...flash} />
       <p className="muted">
         Elenco de {MIN_SQUAD} a {MAX_SQUAD} carrinhos por equipe após o leilão, contando o carro de F1. Carrinhos sem
         equipe: {unowned}.
@@ -30,6 +35,25 @@ export default async function TeamsPage() {
               <strong>{team.cash} CR</strong>
             </div>
             {team.themeDriver && <p className="muted">Piloto temático: {team.themeDriver}</p>}
+            <details>
+              <summary>Agente: {team.agentName ?? "agente genérico"}</summary>
+              <form action={updateTeamAgentAction.bind(null, team.id)} className="stack" style={{ marginTop: 8 }}>
+                <label>
+                  Nome do agente
+                  <input name="agentName" defaultValue={team.agentName ?? ""} />
+                </label>
+                <label>
+                  Personalidade do agente
+                  <textarea
+                    name="agentPersonality"
+                    rows={5}
+                    defaultValue={team.agentPersonality ?? ""}
+                    placeholder={`Vazio = personalidade do agente genérico: ${DEFAULT_PERSONALITY}`}
+                  />
+                </label>
+                <button type="submit">Salvar agente</button>
+              </form>
+            </details>
             <table>
               <tbody>
                 {team.cars.map((car) => (
