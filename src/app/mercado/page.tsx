@@ -29,6 +29,9 @@ const STATUS: Record<string, string> = {
   REJEITADA: "rejeitada pelo organizador",
 };
 
+/** Tipos antigos, de regras removidas, que ainda aparecem no histórico. */
+const OLD_KIND_LABEL: Record<string, string> = { COMPRA_LIVRE: "compra sem equipe (antiga)", LIBERACAO: "liberação (antiga)" };
+
 const PHASE: Record<string, string> = {
   PROPOSTAS: "rodada de propostas",
   RESPOSTAS: "rodada de respostas",
@@ -141,7 +144,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                   <tr key={p.id}>
                     <td>{p.cycle}</td>
                     <td>
-                      <span className="badge">{KIND_LABEL[p.kind as ProposalKind] ?? p.kind}</span>{" "}
+                      <span className="badge">{KIND_LABEL[p.kind as ProposalKind] ?? OLD_KIND_LABEL[p.kind] ?? p.kind}</span>{" "}
                       {describeProposal(p, teamName, carName)}
                     </td>
                     <td>
