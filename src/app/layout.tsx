@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>
+      {/* Extensões do navegador (ex.: ColorZilla) mexem nos atributos do body antes do React. */}
+      <body suppressHydrationWarning>
         <header className="top">
           <strong>Hot Wheels Grand Prix</strong>
           <nav>
