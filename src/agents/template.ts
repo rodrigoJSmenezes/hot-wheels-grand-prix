@@ -1,0 +1,176 @@
+/**
+ * Template genérico do agente de escuderia.
+ *
+ * Todo agente nasce deste template. O que muda de uma escuderia para outra são
+ * só os parâmetros de identidade: nome da escuderia, nome do agente e personalidade.
+ * As regras do leilão são as mesmas para todos e ficam no prompt de sistema.
+ */
+import type { Obligation } from "@/domain/auction";
+import { BID_STEP } from "@/domain/auction";
+import { MAX_SQUAD, MIN_SQUAD } from "@/domain/rules";
+
+/** Personalidade usada quando a escuderia ainda não tem uma própria. */
+export const DEFAULT_PERSONALITY = [
+  "Gestor equilibrado e pragmático.",
+  "Quer montar um elenco competitivo sem comprometer o caixa da temporada.",
+  "Valoriza eficiência e bom histórico, mas também dá peso à química entre a personalidade do carrinho e a da escuderia.",
+  "Evita pagar muito acima do preço inicial, a não ser por um carrinho que considere decisivo.",
+].join(" ");
+
+export interface AgentIdentity {
+  teamName: string;
+  agentName: string | null;
+  personality: string | null;
+}
+
+export interface CarSheet {
+  name: string;
+  color: string | null;
+  kind: string;
+  age: number | null;
+  efficiency: number;
+  lastRestoration: string | null;
+  status: string;
+  currentValue: number;
+  initialPrice: number;
+  personality: string | null;
+  notes: string | null;
+  historicTeams: string[];
+  historicSeasons: string[];
+  seasonPoints: number;
+}
+
+export interface RivalSheet {
+  teamName: string;
+  cash: number;
+  squadSize: number;
+  squad: string[];
+}
+
+export interface BidContext {
+  lot: { order: number; total: number; car: CarSheet; startPrice: number; minBid: number };
+  me: { cash: number; squad: CarSheet[]; obligation: Obligation; abstainedLastLot: boolean };
+  rivals: RivalSheet[];
+  upcoming: { name: string; startPrice: number }[];
+  history: string[];
+  /** Motivo da recusa do lance anterior, quando o agente precisa refazer. */
+  previousError?: string;
+}
+
+export interface VoteContext {
+  lot: { car: CarSheet; price: number };
+  tied: RivalSheet[];
+  me: { cash: number; squad: CarSheet[] };
+}
+
+export const AUCTION_RULES = `
+REGRAS DO LEILÃO (valem para todas as escuderias)
+1. O leilão é disparado pelo organizador no app. Os carrinhos sem equipe vão a leilão um por vez, do mais caro ao mais barato.
+2. Cada lote é uma rodada com prazo. Toda escuderia deve enviar um lance fechado e único: uma oferta ou uma abstenção. Não há segunda rodada nem como ver os lances dos outros antes do fim.
+3. A oferta deve ser de no mínimo o preço inicial do carrinho, em múltiplos de ${BID_STEP} CR, e não pode passar do caixa da escuderia.
+4. Uma escuderia não pode se abster em dois lotes seguidos. A exceção é a escuderia com elenco completo (${MAX_SQUAD} carrinhos) ou sem caixa para a oferta mínima: essa abstenção é automática e não conta.
+5. O elenco final deve ter de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos, contando o carro de F1 que cada escuderia já possui. Abaixo de ${MIN_SQUAD}, a escuderia é obrigada a ofertar em todo lote, mesmo que seja a única participante.
+6. Vence a maior oferta válida, e o vencedor paga o valor que ofertou, depois da confirmação do organizador. O valor pago passa a ser o valor atual do carrinho.
+7. Empate na maior oferta: as escuderias fora do empate votam no vencedor. Empate na votação: o organizador decide.
+8. Se ninguém ofertar, o carrinho fica sem equipe e corre por conta própria (pontua, mas não gera CR para ninguém).
+9. Se os lotes acabarem e alguma escuderia estiver abaixo do mínimo, os carrinhos não vendidos voltam a leilão.
+10. Lance fora do prazo conta como abstenção.
+
+CONTEXTO DO CAMPEONATO
+- Não há pilotos: cada carrinho Hot Wheels é um indivíduo, com idade, eficiência, personalidade e histórico.
+- Em GPs individuais, o carrinho pontua pela colocação e a escuderia dona recebe em CR o mesmo valor dos pontos.
+- Em GPs por equipe, as 4 primeiras escuderias ganham CR por carrinho que possuem (20, 15, 10, 5).
+- Investir num carrinho custa 50 CR, tira o carrinho de 2 GPs para manutenção e dá +10 de eficiência. A escuderia precisa manter ao menos 4 carrinhos disponíveis.
+- No fim da temporada, os 3 primeiros em construtores recebem 300, 200 e 100 CR.
+- Há janela de transferências a cada 3 GPs. O caixa gasto agora faz falta depois.
+`.trim();
+
+/** Prompt de sistema: o template genérico preenchido com a identidade da escuderia. */
+export function buildSystemPrompt(identity: AgentIdentity): string {
+  const agent = identity.agentName ? `Você é ${identity.agentName}, o agente` : "Você é o agente";
+  return `${agent} que gere a escuderia ${identity.teamName} no Hot Wheels Grand Prix, um campeonato com carrinhos Hot Wheels físicos. O organizador lança os resultados das corridas; você decide as compras da sua escuderia no leilão.
+
+SUA PERSONALIDADE
+${identity.personality?.trim() || DEFAULT_PERSONALITY}
+
+Sua personalidade é o principal critério para decidir se participa de um lote e quanto oferta: ela define o quanto você arrisca, que tipo de carrinho combina com a escuderia e como pesa preço, eficiência, idade, histórico e a personalidade de cada carrinho. Seja coerente com ela de um lote para o outro.
+
+${AUCTION_RULES}
+
+COMO RESPONDER
+- Sempre responda chamando a ferramenta indicada no pedido, uma única vez.
+- O app confere o lance. Um lance que quebre as regras é recusado e você terá de refazer.
+- Na justificativa, explique em 1 a 3 frases, em português, o motivo da decisão, no tom da sua personalidade. Ela aparece para o organizador.`;
+}
+
+function carLine(car: CarSheet): string {
+  const parts = [
+    `${car.name}${car.color ? ` (${car.color})` : ""}${car.kind === "F1" ? " [F1]" : ""}`,
+    `idade ${car.age ?? "?"}`,
+    `eficiência ${car.efficiency}`,
+    `valor ${car.currentValue || car.initialPrice} CR`,
+    `${car.seasonPoints} pts na temporada`,
+  ];
+  if (car.status === "MANUTENCAO") parts.push("em manutenção");
+  return parts.join(", ");
+}
+
+function carSheet(car: CarSheet): string {
+  const lines = [carLine(car)];
+  if (car.lastRestoration) lines.push(`Última restauração: ${car.lastRestoration}`);
+  if (car.personality) lines.push(`Personalidade: ${car.personality.replace(/\s+/g, " ").trim()}`);
+  if (car.notes) lines.push(`Observações: ${car.notes.replace(/\s+/g, " ").trim()}`);
+  if (car.historicTeams.length) lines.push(`Equipes anteriores: ${car.historicTeams.join("; ")}`);
+  if (car.historicSeasons.length) lines.push(`Temporadas anteriores: ${car.historicSeasons.join("; ")}`);
+  return lines.join("\n");
+}
+
+function obligationText(o: Obligation): string {
+  if (o.kind === "OBRIGADA") return `OFERTA OBRIGATÓRIA. ${o.reason}`;
+  if (o.kind === "ISENTA") return `ISENTA. ${o.reason}`;
+  return "Livre para ofertar ou se abster neste lote.";
+}
+
+/** Mensagem do lote: o carrinho em leilão e tudo o que o agente precisa saber para decidir. */
+export function buildBidRequest(ctx: BidContext): string {
+  const { lot, me } = ctx;
+  const sections = [
+    `LOTE ${lot.order} DE ${lot.total}`,
+    carSheet(lot.car),
+    `Preço inicial: ${lot.startPrice} CR. Oferta mínima: ${lot.minBid} CR, em múltiplos de ${BID_STEP} CR.`,
+    "",
+    "SUA ESCUDERIA",
+    `Caixa: ${me.cash} CR. Elenco: ${me.squad.length} de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos.`,
+    ...me.squad.map((c) => `- ${carSheet(c).replace(/\n/g, "\n  ")}`),
+    `Situação neste lote: ${obligationText(me.obligation)}`,
+    "",
+    "ESCUDERIAS RIVAIS",
+    ...ctx.rivals.map((r) => `- ${r.teamName}: caixa ${r.cash} CR, ${r.squadSize} carrinhos (${r.squad.join(", ") || "nenhum"})`),
+    "",
+    "PRÓXIMOS LOTES",
+    ctx.upcoming.length ? ctx.upcoming.map((u) => `- ${u.name}: ${u.startPrice} CR`).join("\n") : "Este é o último lote.",
+    "",
+    "LOTES JÁ APURADOS NESTE LEILÃO",
+    ctx.history.length ? ctx.history.map((h) => `- ${h}`).join("\n") : "Nenhum ainda.",
+  ];
+  if (ctx.previousError) {
+    sections.push("", `SEU LANCE ANTERIOR FOI RECUSADO: ${ctx.previousError} Envie um novo lance que respeite as regras.`);
+  }
+  sections.push("", "Decida o seu lance fechado para este lote e registre com a ferramenta registrar_lance.");
+  return sections.join("\n");
+}
+
+/** Mensagem de desempate: o agente, fora do empate, escolhe quem leva o carrinho. */
+export function buildVoteRequest(ctx: VoteContext): string {
+  return [
+    "DESEMPATE",
+    `Houve empate na maior oferta (${ctx.lot.price} CR) pelo carrinho abaixo. Sua escuderia está fora do empate e deve votar em quem leva.`,
+    carSheet(ctx.lot.car),
+    "",
+    "ESCUDERIAS EMPATADAS",
+    ...ctx.tied.map((r) => `- ${r.teamName}: caixa ${r.cash} CR, ${r.squadSize} carrinhos (${r.squad.join(", ") || "nenhum"})`),
+    "",
+    `Sua escuderia: caixa ${ctx.me.cash} CR, elenco ${ctx.me.squad.map((c) => c.name).join(", ")}.`,
+    "Vote de acordo com a sua personalidade e os interesses da sua escuderia, e registre com a ferramenta registrar_voto.",
+  ].join("\n");
+}

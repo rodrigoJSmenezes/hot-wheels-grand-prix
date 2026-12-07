@@ -24,6 +24,8 @@ model Team {
   themeDriver  String?
   cash         Int           @default(0) // em CR
   agentName    String?
+  /// Personalidade do agente que gere a escuderia (parâmetro do template genérico).
+  agentPersonality String?
   cars         Car[]
   transactions Transaction[]
   teamResults  GpTeamResult[]
@@ -52,6 +54,7 @@ model Car {
   changes        CarChange[]
   historicTeams  CarHistoricTeam[]
   historicSeasons CarHistoricSeason[]
+  auctionLots     AuctionLot[]
 
   @@unique([name, color])
 }
@@ -173,4 +176,67 @@ model Transaction {
   carId       Int?
   description String
   createdAt   DateTime @default(now())
+}
+
+/// Leilão de carrinhos sem equipe. Disparado pelo organizador no app.
+model Auction {
+  id        Int          @id @default(autoincrement())
+  name      String
+  status    String       @default("ABERTO") // ABERTO | ENCERRADO
+  createdAt DateTime     @default(now())
+  closedAt  DateTime?
+  lots      AuctionLot[]
+}
+
+/// Um carrinho em leilão. Os lotes são abertos um por vez, do mais caro ao mais barato.
+model AuctionLot {
+  id           Int       @id @default(autoincrement())
+  auctionId    Int
+  auction      Auction   @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  carId        Int
+  car          Car       @relation(fields: [carId], references: [id])
+  order        Int
+  startPrice   Int
+  /// PENDENTE | DESEMPATE | AGUARDANDO_CONFIRMACAO | VENDIDO | SEM_VENDA
+  status       String    @default("PENDENTE")
+  winnerTeamId Int?
+  price        Int?
+  openedAt     DateTime?
+  closedAt     DateTime?
+  bids         Bid[]
+  tieVotes     TieVote[]
+
+  @@unique([auctionId, order])
+}
+
+/// Lance fechado de uma escuderia num lote: oferta (amount) ou abstenção (amount nulo).
+model Bid {
+  id        Int        @id @default(autoincrement())
+  lotId     Int
+  lot       AuctionLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  teamId    Int
+  amount    Int?
+  /// Abstenção que não conta para a regra das duas abstenções seguidas (elenco cheio ou sem caixa).
+  exempt    Boolean    @default(false)
+  /// AGENTE | AUTOMATICO
+  source    String
+  reasoning String?
+  /// Avisos de lances inválidos corrigidos durante a rodada.
+  notes     String?
+  createdAt DateTime   @default(now())
+
+  @@unique([lotId, teamId])
+}
+
+/// Voto de desempate: equipes fora do empate escolhem o vencedor.
+model TieVote {
+  id           Int        @id @default(autoincrement())
+  lotId        Int
+  lot          AuctionLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  voterTeamId  Int
+  choiceTeamId Int
+  reasoning    String?
+  createdAt    DateTime   @default(now())
+
+  @@unique([lotId, voterTeamId])
 }

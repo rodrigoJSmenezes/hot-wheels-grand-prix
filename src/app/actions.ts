@@ -2,6 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {
+  closeAuction,
+  confirmSale,
+  decideTie,
+  reauctionUnsold,
+  redoLot,
+  runNextLot,
+  startAuction,
+} from "@/server/auction";
 import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars";
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
@@ -229,4 +238,92 @@ export async function teamResultAction(id: number, form: FormData) {
   }
   revalidatePath("/", "layout");
   back(`/gps/${id}`, { ok: "Resultado lançado. Pontos e prêmios calculados." });
+}
+
+export async function updateTeamAgentAction(id: number, form: FormData) {
+  try {
+    await db.team.update({
+      where: { id },
+      data: { agentName: text(form, "agentName"), agentPersonality: text(form, "agentPersonality") },
+    });
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/equipes");
+  back("/equipes", { ok: "Agente da escuderia atualizado." });
+}
+
+export async function startAuctionAction(form: FormData) {
+  try {
+    await startAuction(text(form, "name") ?? `Leilão de ${new Date().toLocaleDateString("pt-BR")}`);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  revalidatePath("/leilao");
+  back("/leilao", { ok: "Leilão iniciado. Abra o primeiro lote quando quiser." });
+}
+
+export async function runNextLotAction(auctionId: number) {
+  let outcome: string;
+  try {
+    outcome = (await runNextLot(auctionId)).outcome;
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  const texts: Record<string, string> = {
+    SEM_VENDA: "Lote apurado: ninguém ofertou, o carrinho fica sem equipe.",
+    VENCEDOR: "Lote apurado. Confira os lances e confirme a venda.",
+    DESEMPATE: "Empate também na votação: escolha o vencedor.",
+  };
+  revalidatePath("/leilao");
+  back("/leilao", { ok: texts[outcome] });
+}
+
+export async function decideTieAction(lotId: number, form: FormData) {
+  try {
+    const teamId = int(form, "teamId");
+    if (!teamId) throw new Error("Escolha a escuderia vencedora.");
+    await decideTie(lotId, teamId);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  back("/leilao", { ok: "Desempate decidido. Confirme a venda." });
+}
+
+export async function confirmSaleAction(lotId: number) {
+  try {
+    await confirmSale(lotId);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/leilao", { ok: "Venda confirmada: carrinho transferido e caixa debitado." });
+}
+
+export async function redoLotAction(lotId: number) {
+  try {
+    await redoLot(lotId);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  back("/leilao", { ok: "Lances descartados. O lote volta a ser o próximo." });
+}
+
+export async function reauctionAction(auctionId: number) {
+  let count: number;
+  try {
+    count = await reauctionUnsold(auctionId);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  back("/leilao", { ok: `${count} carrinho(s) não vendido(s) voltaram a leilão.` });
+}
+
+export async function closeAuctionAction(auctionId: number) {
+  try {
+    await closeAuction(auctionId);
+  } catch (error) {
+    back("/leilao", { erro: message(error) });
+  }
+  back("/leilao", { ok: "Leilão encerrado." });
 }

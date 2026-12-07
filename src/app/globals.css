@@ -46,3 +46,6 @@ button.secondary, .button.secondary { background: #fff; color: var(--ink); }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 td form.inline { flex-wrap: nowrap; }
 td form.inline input[name="name"] { width: 150px; }
+pre.prompt { white-space: pre-wrap; font-size: 13px; background: var(--bg); padding: 12px; border-radius: 6px; max-height: 480px; overflow: auto; }
+details summary { cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: wait; }

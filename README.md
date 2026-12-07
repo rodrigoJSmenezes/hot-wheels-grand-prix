@@ -27,8 +27,31 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
   as 6 equipes com 1.000 CR, a Ferrari histórica, o histórico da temporada anterior, as modalidades, os
   circuitos e os GPs planejados. Para transformar o banco atual na carga inicial, rode `npm run db:snapshot`.
 
-Ainda não estão aqui: leilão, negociações entre equipes, Hall da Fama, API e servidor MCP para os
-agentes.
+Ainda não estão aqui: negociações entre equipes, Hall da Fama, API e servidor MCP para os agentes.
+
+## Leilão com agentes de IA
+
+Na tela **Leilão**, o organizador dispara o leilão (o evento que cria os lotes) e abre os lotes um por vez,
+do carrinho mais caro ao mais barato. Ao abrir um lote, o agente de cada escuderia envia seu lance fechado:
+uma oferta ou uma abstenção. O app confere cada lance contra as regras, pede um novo quando o lance é
+inválido, apura o vencedor, faz o desempate por votação dos agentes fora do empate e espera a confirmação
+do organizador para transferir o carrinho e debitar o caixa.
+
+Todos os agentes usam o mesmo template (`src/agents/template.ts`): as regras do leilão são iguais para
+todos, e só mudam o nome da escuderia, o nome do agente e a personalidade, editáveis na tela **Equipes**.
+Sem personalidade própria, a escuderia usa a do agente genérico.
+
+Os agentes rodam na API do Claude (modelo `claude-opus-5-5`, com o fallback do servidor ligado para o caso
+de o modelo recusar um pedido). Para autenticar, rode `ant auth login` uma vez nesta máquina, ou defina
+`ANTHROPIC_API_KEY` no `.env`. Variáveis opcionais no `.env`:
+
+| Variável | Uso |
+| --- | --- |
+| `AGENTES_MODO=claude-code` | Usa o Claude Code instalado na máquina (`claude -p`), com o login da sua assinatura, sem chave da API. |
+| `AGENTES_CLAUDE_CMD` | Caminho do executável do Claude Code, se `claude` não estiver no PATH. |
+| `AGENTES_MODO=simulado` | Agentes sem IA, com uma heurística simples. Bom para testar o fluxo sem custo. |
+| `AGENTES_MODELO` | Outro modelo do Claude (padrão `claude-opus-5-5` na API; no Claude Code, o padrão do CLI). |
+| `AGENTES_ESFORCO` | `low`, `medium` (padrão), `high`, `xhigh` ou `max`. |
 
 ## Como rodar
 
@@ -46,6 +69,8 @@ npm run dev     # abre em http://localhost:3000
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/domain/rules.ts` | Motor de regras puro (pontos, prêmios, sorteio, manutenção), com testes |
+| `src/domain/auction.ts` | Regras puras do leilão (lances, obrigações, apuração, desempate), com testes |
+| `src/agents/` | Template genérico do agente, motor Claude e motor simulado |
 | `src/server/` | Acesso ao banco e casos de uso (carrinhos, GPs, classificações) |
 | `src/app/` | Telas (Next.js App Router) e ações de formulário |
 | `prisma/` | Esquema do banco e carga inicial |
