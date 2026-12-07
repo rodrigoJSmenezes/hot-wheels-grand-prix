@@ -268,12 +268,13 @@ model TransferProposal {
   cycle             Int
   kind              String // VENDA | COMPRA | TROCA
   proposerId        Int
-  counterpartyId    Int
+  /// Nulo só em propostas antigas de compra de carrinho sem equipe (regra removida).
+  counterpartyId    Int?
   offeredCarId      Int?
   requestedCarId    Int?
   cash              Int            @default(0)
   /// PENDENTE (aguarda a outra escuderia) | CONCLUIDA (aceita e executada) | RECUSADA
-  /// | INVALIDA (quebra as regras) | EXPIRADA
+  /// | INVALIDA (quebra as regras) | EXPIRADA. Antigas: ACEITA | CONFIRMADA | REJEITADA
   status            String
   reasoning         String?
   responseReasoning String?

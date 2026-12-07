@@ -53,13 +53,17 @@ async function marketState() {
 type ProposalRow = {
   kind: string;
   proposerId: number;
-  counterpartyId: number;
+  /** Nulo só em propostas antigas de compra de carrinho sem equipe. */
+  counterpartyId: number | null;
   offeredCarId: number | null;
   requestedCarId: number | null;
   cash: number;
 };
 
-const toProposal = (row: ProposalRow): Proposal => ({ ...row, kind: row.kind as ProposalKind });
+const toProposal = (row: ProposalRow): Proposal => {
+  if (row.counterpartyId === null) throw new Error("Proposta antiga sem escuderia do outro lado.");
+  return { ...row, counterpartyId: row.counterpartyId, kind: row.kind as ProposalKind };
+};
 
 /** Descrição legível de uma proposta, vista do proponente. */
 export function describeProposal(
@@ -68,9 +72,15 @@ export function describeProposal(
   carName: (id: number) => string,
 ): string {
   const from = teamName(row.proposerId);
-  const to = teamName(row.counterpartyId);
   const offered = row.offeredCarId !== null ? `#${row.offeredCarId} ${carName(row.offeredCarId)}` : "";
   const requested = row.requestedCarId !== null ? `#${row.requestedCarId} ${carName(row.requestedCarId)}` : "";
+  if (row.counterpartyId === null) {
+    // Registros antigos (regras removidas): compra de carrinho sem equipe e liberação.
+    return row.kind === "LIBERACAO"
+      ? `${from} libera ${offered}, que fica sem equipe`
+      : `${from} compra ${requested}, sem equipe, por ${row.cash} CR`;
+  }
+  const to = teamName(row.counterpartyId);
   const money =
     row.cash > 0 ? `, pagando ${row.cash} CR` : row.cash < 0 ? `, recebendo ${-row.cash} CR` : "";
   switch (row.kind as ProposalKind) {
@@ -107,10 +117,13 @@ export async function openWindow() {
   });
 }
 
+/** Fase antiga CONFIRMACAO (com confirmação do organizador) equivale ao fim do ciclo. */
+export const phaseOf = (phase: string) => (phase === "CONFIRMACAO" ? "FIM_CICLO" : phase);
+
 async function openWindowOrThrow(windowId: number, phase: string) {
   const window = await db.transferWindow.findUniqueOrThrow({ where: { id: windowId } });
   if (window.status !== "ABERTA") throw new Error("Esta janela já foi fechada.");
-  if (window.phase !== phase) throw new Error("Esta etapa não é a atual da janela.");
+  if (phaseOf(window.phase) !== phase) throw new Error("Esta etapa não é a atual da janela.");
   return window;
 }
 
@@ -312,7 +325,7 @@ async function execute(tx: Prisma.TransactionClient, proposalId: number, windowN
 
 async function expireOpen(windowId: number) {
   await db.transferProposal.updateMany({
-    where: { windowId, status: "PENDENTE" },
+    where: { windowId, status: { in: ["PENDENTE", "ACEITA"] } },
     data: { status: "EXPIRADA", decidedAt: new Date() },
   });
 }

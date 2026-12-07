@@ -13,7 +13,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { KIND_LABEL, MAX_CYCLES, WINDOW_EVERY_GPS, type ProposalKind } from "@/domain/transfers";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
-import { describeProposal, windowStatus } from "@/server/transfers";
+import { describeProposal, phaseOf, windowStatus } from "@/server/transfers";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,10 @@ const STATUS: Record<string, string> = {
   RECUSADA: "recusada",
   EXPIRADA: "expirada",
   INVALIDA: "inválida",
+  // Situações antigas, de quando o organizador confirmava.
+  ACEITA: "aceita, sem confirmação",
+  CONFIRMADA: "confirmada",
+  REJEITADA: "rejeitada pelo organizador",
 };
 
 const PHASE: Record<string, string> = {
@@ -87,20 +91,20 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
         ) : (
           <>
             <h2 style={{ marginTop: 0 }}>
-              {window.name}: ciclo {window.cycle} de {MAX_CYCLES}, {PHASE[window.phase]}
+              {window.name}: ciclo {window.cycle} de {MAX_CYCLES}, {PHASE[phaseOf(window.phase)]}
             </h2>
             <div className="row">
-              {window.phase === "PROPOSTAS" && (
+              {phaseOf(window.phase) === "PROPOSTAS" && (
                 <form action={runProposalsAction.bind(null, window.id)}>
                   <SubmitButton pending="Agentes preparando propostas…">Disparar rodada de propostas</SubmitButton>
                 </form>
               )}
-              {window.phase === "RESPOSTAS" && (
+              {phaseOf(window.phase) === "RESPOSTAS" && (
                 <form action={runResponsesAction.bind(null, window.id)}>
                   <SubmitButton pending="Agentes respondendo…">Disparar rodada de respostas</SubmitButton>
                 </form>
               )}
-              {window.phase === "FIM_CICLO" && window.cycle < MAX_CYCLES && (
+              {phaseOf(window.phase) === "FIM_CICLO" && window.cycle < MAX_CYCLES && (
                 <form action={nextCycleAction.bind(null, window.id)}>
                   <button type="submit">Ir para o ciclo {window.cycle + 1}</button>
                 </form>
@@ -141,11 +145,11 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                       {describeProposal(p, teamName, carName)}
                     </td>
                     <td>
-                      <span className={`badge ${p.status === "CONCLUIDA" ? "done" : ""}`}>{STATUS[p.status]}</span>
+                      <span className={`badge ${p.status === "CONCLUIDA" || p.status === "CONFIRMADA" ? "done" : ""}`}>{STATUS[p.status]}</span>
                     </td>
                     <td>
                       {p.reasoning && <div>{teamName(p.proposerId)}: {p.reasoning}</div>}
-                      {p.responseReasoning && (
+                      {p.responseReasoning && p.counterpartyId !== null && (
                         <div>
                           {teamName(p.counterpartyId)}: {p.responseReasoning}
                         </div>
