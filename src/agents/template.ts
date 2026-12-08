@@ -79,7 +79,7 @@ REGRAS DO LEILÃO (valem para todas as escuderias)
 CONTEXTO DO CAMPEONATO
 - Não há pilotos: cada carrinho Hot Wheels é um indivíduo, com idade, eficiência, personalidade e histórico.
 - Em GPs individuais, o carrinho pontua pela colocação (10 a 1) e a escuderia dona recebe 5 vezes isso em CR (50 a 5). Com menos de 10 carrinhos, o 1.º recebe 5 CR por participante (8 carrinhos: 40, 35...).
-- Em GPs por equipe, as 4 primeiras escuderias marcam 20, 15, 10 e 5 pontos por carrinho e ganham 80, 60, 40 e 20 CR por carrinho que possuem.
+- Em GPs por equipe, as 4 primeiras escuderias ganham CR por carrinho que possuem (20, 15, 10, 5).
 - Investir num carrinho custa 50 CR, tira o carrinho de 2 GPs para manutenção e dá +10 de eficiência. A escuderia precisa manter ao menos 4 carrinhos disponíveis.
 - No fim da temporada, os 3 primeiros em construtores recebem 300, 200 e 100 CR.
 - Na virada de temporada, cada escuderia mantém os seus carrinhos, mas o caixa volta a 1.000 CR. Caixa guardado não passa para a temporada seguinte.
