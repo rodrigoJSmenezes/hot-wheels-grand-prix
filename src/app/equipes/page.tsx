@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { DEFAULT_PERSONALITY } from "@/agents/template";
 import {
-  closeSeasonAction,
   createTeamAction,
   runAgentListingsAction,
   updateTeamAgentAction,
@@ -153,27 +152,6 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
             <textarea name="agentPersonality" rows={4} placeholder={`Vazio = personalidade do agente genérico: ${DEFAULT_PERSONALITY}`} />
           </label>
           <SubmitButton pending="Criando…">Criar escuderia</SubmitButton>
-        </form>
-      </section>
-
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>Encerrar a {season.name}</h2>
-        <p className="muted">
-          Fecha a temporada e abre a próxima. Cada escuderia mantém os seus carrinhos, mas o caixa de todas volta a{" "}
-          {STARTING_CASH} CR. Em seguida, os 3 primeiros em construtores recebem 300, 200 e 100 CR, as escuderias que
-          aguardavam estreiam e os agentes decidem quais carrinhos põem no leilão (isso pode levar alguns minutos). Feche antes o leilão e a janela de transferências
-          que estiverem abertos.
-        </p>
-        <form action={closeSeasonAction} className="stack">
-          <label>
-            Nome da nova temporada
-            <input name="name" required placeholder="Temporada 2027" />
-          </label>
-          <label>
-            <input type="checkbox" name="confirm" /> Confirmo que quero encerrar a {season.name}. Isso não pode ser
-            desfeito pelo app.
-          </label>
-          <SubmitButton pending="Encerrando…">Encerrar temporada</SubmitButton>
         </form>
       </section>
     </>

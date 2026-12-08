@@ -425,7 +425,7 @@ export async function closeSeasonAction(form: FormData) {
     if (text(form, "confirm") !== "on") throw new Error("Marque a confirmação para encerrar a temporada.");
     await closeSeason(name);
   } catch (error) {
-    back("/equipes", { erro: message(error) });
+    back("/gps", { erro: message(error) });
   }
   revalidatePath("/", "layout");
   const done = `${name} começou. Os carrinhos continuam nas equipes, o caixa voltou a 1.000 CR e o prêmio de construtores foi pago.`;
@@ -433,9 +433,9 @@ export async function closeSeasonAction(form: FormData) {
   try {
     listings = listingSummary(await runAgentListings());
   } catch (error) {
-    back("/equipes", { erro: `${done} Mas os agentes não decidiram os anúncios: ${message(error)} Use o botão "Pedir anúncios aos agentes".` });
+    back("/gps", { erro: `${done} Mas os agentes não decidiram os anúncios: ${message(error)} Use o botão "Pedir anúncios aos agentes" na tela Equipes.` });
   }
-  back("/equipes", { ok: `${done} ${listings}` });
+  back("/gps", { ok: `${done} ${listings}` });
 }
 
 export async function runAgentListingsAction() {
