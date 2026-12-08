@@ -30,17 +30,40 @@ export async function getOpenAuction() {
   return db.auction.findFirst({ where: { status: "ABERTO" }, orderBy: { id: "desc" } });
 }
 
-/** Evento que dispara o leilão: cria os lotes com todos os carrinhos de mercado sem equipe. */
+/** Carrinhos que entram no próximo leilão: os de mercado sem equipe e os que as escuderias anunciaram. */
+export async function carsForNextAuction() {
+  const cars = await db.car.findMany({
+    where: { kind: "MERCADO", OR: [{ teamId: null }, { auctionAskPrice: { not: null }, team: { status: "ATIVA" } }] },
+    include: { team: true },
+  });
+  return auctionOrder(
+    cars.map((car) => ({
+      car,
+      name: carLabel(car),
+      startPrice: car.teamId !== null && car.auctionAskPrice !== null ? car.auctionAskPrice : lotStartPrice(car),
+      sellerTeamId: car.teamId,
+    })),
+  );
+}
+
+/**
+ * Evento que dispara o leilão: cria os lotes com os carrinhos de mercado sem equipe e os que as
+ * escuderias anunciaram, pelo preço que escolheram. O anúncio vira lote e sai do carrinho.
+ */
 export async function startAuction(name: string) {
   if (await getOpenAuction()) throw new Error("Já existe um leilão em andamento. Encerre-o antes de iniciar outro.");
-  const cars = await db.car.findMany({ where: { teamId: null, kind: "MERCADO" } });
-  if (cars.length === 0) throw new Error("Não há carrinhos sem equipe para leiloar.");
-  const ordered = auctionOrder(cars.map((car) => ({ car, name: carLabel(car), startPrice: lotStartPrice(car) })));
-  return db.auction.create({
-    data: {
-      name,
-      lots: { create: ordered.map((o, i) => ({ carId: o.car.id, order: i + 1, startPrice: o.startPrice })) },
-    },
+  const ordered = await carsForNextAuction();
+  if (ordered.length === 0) throw new Error("Não há carrinhos sem equipe nem anunciados para leiloar.");
+  return db.$transaction(async (tx) => {
+    await tx.car.updateMany({ where: { auctionAskPrice: { not: null } }, data: { auctionAskPrice: null } });
+    return tx.auction.create({
+      data: {
+        name,
+        lots: {
+          create: ordered.map((o, i) => ({ carId: o.car.id, order: i + 1, startPrice: o.startPrice, sellerTeamId: o.sellerTeamId })),
+        },
+      },
+    });
   });
 }
 
@@ -73,9 +96,12 @@ async function loadState(auctionId: number) {
     .filter((l) => l.status === "VENDIDO" || l.status === "SEM_VENDA")
     .map((l) => {
       const offers = l.bids.filter((b) => b.amount !== null).length;
+      const seller = l.sellerTeamId !== null ? `, anunciado pela ${teamName.get(l.sellerTeamId)}` : "";
       return l.status === "VENDIDO"
-        ? `${carLabel(l.car)}: vendido para ${teamName.get(l.winnerTeamId!)} por ${l.price} CR (${offers} oferta(s))`
-        : `${carLabel(l.car)}: sem ofertas, ficou sem equipe`;
+        ? `${carLabel(l.car)}${seller}: vendido para ${teamName.get(l.winnerTeamId!)} por ${l.price} CR (${offers} oferta(s))`
+        : l.sellerTeamId !== null
+          ? `${carLabel(l.car)}${seller}: sem ofertas, continua na ${teamName.get(l.sellerTeamId)}`
+          : `${carLabel(l.car)}: sem ofertas, ficou sem equipe`;
     });
 
   return { teams, carById, squadOf, sheet, rival, lots, history };
@@ -143,9 +169,9 @@ export async function runNextLot(auctionId: number, backend: AgentBackend = agen
   if (pendingDecision) throw new Error("Resolva o lote em andamento antes de abrir o próximo.");
   const lot = await db.auctionLot.findFirst({ where: { auctionId, status: "PENDENTE" }, orderBy: { order: "asc" }, include: { car: true } });
   if (!lot) throw new Error("Não há mais lotes pendentes.");
-  if (lot.car.teamId !== null) {
+  if (lot.car.teamId !== lot.sellerTeamId) {
     await db.auctionLot.update({ where: { id: lot.id }, data: { status: "SEM_VENDA", closedAt: new Date() } });
-    throw new Error(`${carLabel(lot.car)} já tem equipe e saiu do leilão.`);
+    throw new Error(`${carLabel(lot.car)} mudou de dono e saiu do leilão.`);
   }
 
   const state = await loadState(auctionId);
@@ -160,7 +186,10 @@ export async function runNextLot(auctionId: number, backend: AgentBackend = agen
       squadSize: squad.length,
       abstainedLastLot: abstainedLastLot(state, lot.order, team.id),
     };
-    const obligation = bidObligation(bidder, lot.startPrice);
+    const obligation: Obligation =
+      team.id === lot.sellerTeamId
+        ? { kind: "ISENTA", reason: "O carrinho é seu: a escuderia que o pôs em leilão não dá lance." }
+        : bidObligation(bidder, lot.startPrice);
     const ctx: Omit<BidContext, "previousError"> = {
       lot: { order: lot.order, total: state.lots.length, car: state.sheet(car), startPrice: lot.startPrice, minBid: minimumBid(lot.startPrice) },
       me: { cash: team.cash, squad: squad.map(state.sheet), obligation, abstainedLastLot: bidder.abstainedLastLot },
@@ -242,7 +271,8 @@ export async function confirmSale(lotId: number) {
     if (lot.status !== "AGUARDANDO_CONFIRMACAO" || lot.winnerTeamId === null || lot.price === null) {
       throw new Error("Este lote não está aguardando confirmação.");
     }
-    if (lot.car.teamId !== null) throw new Error("O carrinho já tem equipe.");
+    if (lot.car.teamId !== lot.sellerTeamId) throw new Error("O carrinho mudou de dono desde que entrou no leilão.");
+    if (lot.winnerTeamId === lot.sellerTeamId) throw new Error("A escuderia não pode comprar o próprio carrinho.");
     const team = await tx.team.findUniqueOrThrow({ where: { id: lot.winnerTeamId } });
     if (team.cash < lot.price) throw new Error(`${team.name} não tem caixa para pagar ${lot.price} CR.`);
     const squadSize = await tx.car.count({ where: { teamId: team.id } });
@@ -252,7 +282,7 @@ export async function confirmSale(lotId: number) {
     await tx.car.update({ where: { id: lot.carId }, data: { teamId: team.id, currentValue: lot.price } });
     await tx.carChange.createMany({
       data: [
-        { carId: lot.carId, field: "teamId", oldValue: null, newValue: String(team.id), reason },
+        { carId: lot.carId, field: "teamId", oldValue: lot.sellerTeamId === null ? null : String(lot.sellerTeamId), newValue: String(team.id), reason },
         { carId: lot.carId, field: "currentValue", oldValue: String(lot.car.currentValue), newValue: String(lot.price), reason },
       ],
     });
@@ -260,6 +290,18 @@ export async function confirmSale(lotId: number) {
     await tx.transaction.create({
       data: { teamId: team.id, type: "LEILAO", amount: -lot.price, carId: lot.carId, description: `Leilão: ${carLabel(lot.car)}` },
     });
+    if (lot.sellerTeamId !== null) {
+      await tx.team.update({ where: { id: lot.sellerTeamId }, data: { cash: { increment: lot.price } } });
+      await tx.transaction.create({
+        data: {
+          teamId: lot.sellerTeamId,
+          type: "VENDA",
+          amount: lot.price,
+          carId: lot.carId,
+          description: `Leilão: ${carLabel(lot.car)} vendido para a ${team.name}`,
+        },
+      });
+    }
     await tx.auctionLot.update({ where: { id: lotId }, data: { status: "VENDIDO", closedAt: new Date() } });
   });
 }

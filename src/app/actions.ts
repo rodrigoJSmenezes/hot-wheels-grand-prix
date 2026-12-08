@@ -15,6 +15,7 @@ import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars"
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
+import { closeSeason, createTeam, listCarForAuction, unlistCar } from "@/server/seasons";
 import {
   closeWindow,
   nextCycle,
@@ -381,4 +382,65 @@ export async function closeWindowAction(windowId: number) {
     back("/mercado", { erro: message(error) });
   }
   back("/mercado", { ok: "Janela fechada." });
+}
+
+export async function createTeamAction(form: FormData) {
+  let status: string;
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome da escuderia é obrigatório.");
+    const team = await createTeam({
+      name,
+      themeDriver: text(form, "themeDriver"),
+      agentName: text(form, "agentName"),
+      agentPersonality: text(form, "agentPersonality"),
+      f1CarName: text(form, "f1CarName"),
+    });
+    status = team.status;
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", {
+    ok:
+      status === "ATIVA"
+        ? "Escuderia criada com 1.000 CR. Ela já disputa esta temporada."
+        : "Escuderia criada com 1.000 CR. Como a temporada está em andamento, ela estreia na próxima.",
+  });
+}
+
+export async function closeSeasonAction(form: FormData) {
+  let name: string;
+  try {
+    name = text(form, "name") ?? "";
+    if (!name) throw new Error("Dê um nome à nova temporada.");
+    if (text(form, "confirm") !== "on") throw new Error("Marque a confirmação para encerrar a temporada.");
+    await closeSeason(name);
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", { ok: `${name} começou. Os carrinhos continuam nas equipes, e o caixa de todas voltou a 1.000 CR.` });
+}
+
+export async function listCarAction(carId: number, form: FormData) {
+  try {
+    const price = int(form, "askPrice");
+    if (price === null) throw new Error("Informe o preço inicial.");
+    await listCarForAuction(carId, price);
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", { ok: "Carrinho anunciado para o próximo leilão." });
+}
+
+export async function unlistCarAction(carId: number) {
+  try {
+    await unlistCar(carId);
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", { ok: "Carrinho retirado do próximo leilão." });
 }

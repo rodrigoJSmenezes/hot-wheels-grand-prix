@@ -65,14 +65,14 @@ export interface VoteContext {
 
 export const AUCTION_RULES = `
 REGRAS DO LEILÃO (valem para todas as escuderias)
-1. O leilão é disparado pelo organizador no app. Os carrinhos sem equipe vão a leilão um por vez, do mais caro ao mais barato.
+1. O leilão é disparado pelo organizador no app. Os carrinhos sem equipe e os que as escuderias puseram à venda no começo da temporada vão a leilão um por vez, do mais caro ao mais barato. O carrinho de uma escuderia entra pelo preço inicial que ela escolheu, ela não dá lance nele e recebe o valor da venda.
 2. Cada lote é uma rodada com prazo. Toda escuderia deve enviar um lance fechado e único: uma oferta ou uma abstenção. Não há segunda rodada nem como ver os lances dos outros antes do fim.
 3. A oferta deve ser de no mínimo o preço inicial do carrinho, em múltiplos de ${BID_STEP} CR, e não pode passar do caixa da escuderia.
 4. Uma escuderia não pode se abster em dois lotes seguidos. A exceção é a escuderia com elenco completo (${MAX_SQUAD} carrinhos) ou sem caixa para a oferta mínima: essa abstenção é automática e não conta.
 5. O elenco final deve ter de ${MIN_SQUAD} a ${MAX_SQUAD} carrinhos, contando o carro de F1 que cada escuderia já possui. Abaixo de ${MIN_SQUAD}, a escuderia é obrigada a ofertar em todo lote, mesmo que seja a única participante.
 6. Vence a maior oferta válida, e o vencedor paga o valor que ofertou, depois da confirmação do organizador. O valor pago passa a ser o valor atual do carrinho.
 7. Empate na maior oferta: as escuderias fora do empate votam no vencedor. Empate na votação: o organizador decide.
-8. Se ninguém ofertar, o carrinho fica sem equipe e corre por conta própria (pontua, mas não gera CR para ninguém).
+8. Se ninguém ofertar, o carrinho sem equipe continua sem equipe e corre por conta própria (pontua, mas não gera CR para ninguém). O carrinho posto à venda por uma escuderia continua com ela.
 9. Se os lotes acabarem e alguma escuderia estiver abaixo do mínimo, os carrinhos não vendidos voltam a leilão.
 10. Lance fora do prazo conta como abstenção.
 
@@ -82,6 +82,8 @@ CONTEXTO DO CAMPEONATO
 - Em GPs por equipe, as 4 primeiras escuderias ganham CR por carrinho que possuem (20, 15, 10, 5).
 - Investir num carrinho custa 50 CR, tira o carrinho de 2 GPs para manutenção e dá +10 de eficiência. A escuderia precisa manter ao menos 4 carrinhos disponíveis.
 - No fim da temporada, os 3 primeiros em construtores recebem 300, 200 e 100 CR.
+- Na virada de temporada, cada escuderia mantém os seus carrinhos, mas o caixa volta a 1.000 CR. Caixa guardado não passa para a temporada seguinte.
+- Novas escuderias começam com 1.000 CR. Uma escuderia criada com a temporada em andamento só estreia na temporada seguinte.
 - Há janela de transferências a cada 3 GPs. O caixa gasto agora faz falta depois.
 `.trim();
 
