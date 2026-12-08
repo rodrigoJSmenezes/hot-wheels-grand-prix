@@ -1,5 +1,5 @@
 import type { ProposalKind } from "@/domain/transfers";
-import type { AgentIdentity, BidContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+import type { AgentIdentity, BidContext, ListingContext, ProposalContext, ResponseContext, VoteContext } from "./template";
 
 export interface BidDecision {
   /** Valor ofertado em CR; nulo = abstenção. */
@@ -28,6 +28,13 @@ export interface ResponseDecision {
   reasoning: string;
 }
 
+/** Carrinho que a escuderia põe no leilão da nova temporada, com o preço inicial que escolheu. */
+export interface ListingDecision {
+  carId: number;
+  askPrice: number;
+  reasoning: string;
+}
+
 /** Motor que dá vida ao template: a API do Claude, o Claude Code local ou o agente simulado. */
 export interface AgentBackend {
   readonly label: string;
@@ -35,4 +42,6 @@ export interface AgentBackend {
   vote(identity: AgentIdentity, ctx: VoteContext): Promise<VoteDecision>;
   propose(identity: AgentIdentity, ctx: ProposalContext): Promise<ProposalDecision[]>;
   respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]>;
+  /** Na virada de temporada: quais carrinhos a escuderia põe no leilão, e por quanto. */
+  list(identity: AgentIdentity, ctx: ListingContext): Promise<ListingDecision[]>;
 }

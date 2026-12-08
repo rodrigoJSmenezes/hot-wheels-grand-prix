@@ -5,6 +5,8 @@
 import type { ProposalKind } from "@/domain/transfers";
 import {
   buildBidRequest,
+  buildListingRequest,
+  buildListingSystemPrompt,
   buildMarketSystemPrompt,
   buildProposalRequest,
   buildResponseRequest,
@@ -12,11 +14,12 @@ import {
   buildVoteRequest,
   type AgentIdentity,
   type BidContext,
+  type ListingContext,
   type ProposalContext,
   type ResponseContext,
   type VoteContext,
 } from "./template";
-import type { AgentBackend, BidDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
+import type { AgentBackend, BidDecision, ListingDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
 
 export interface ToolSpec {
   name: string;
@@ -116,6 +119,32 @@ const RESPONSES: ToolSpec = {
   format: `Responda somente com o JSON: {"respostas": [{"proposta": número, "decisao": "ACEITAR" ou "RECUSAR", "justificativa": "texto"}]}.`,
 };
 
+const LISTINGS: ToolSpec = {
+  name: "registrar_anuncios",
+  description: "Registra os carrinhos que a escuderia põe no leilão da nova temporada. Lista vazia = nenhum. Chame uma única vez.",
+  schema: {
+    type: "object",
+    properties: {
+      anuncios: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            carrinho: { type: "integer", description: "Número (#) do carrinho seu que vai a leilão." },
+            preco_inicial: { type: "integer", description: "Preço inicial em CR, maior que zero." },
+            justificativa: { type: "string", description: "Motivo em 1 a 3 frases, para o organizador." },
+          },
+          required: ["carrinho", "preco_inicial", "justificativa"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["anuncios"],
+    additionalProperties: false,
+  },
+  format: `Responda somente com o JSON: {"anuncios": [{"carrinho": número, "preco_inicial": inteiro, "justificativa": "texto"}]}. Lista vazia se não quiser anunciar nada.`,
+};
+
 const intOrNull = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
 
 export abstract class LlmAgentBackend implements AgentBackend {
@@ -148,6 +177,18 @@ export abstract class LlmAgentBackend implements AgentBackend {
       cash: typeof p.cr === "number" ? p.cr : NaN,
       reasoning: String(p.justificativa ?? ""),
     }));
+  }
+
+  async list(identity: AgentIdentity, ctx: ListingContext): Promise<ListingDecision[]> {
+    const out = await this.ask(buildListingSystemPrompt(identity), buildListingRequest(ctx), LISTINGS);
+    const list = Array.isArray(out.anuncios) ? (out.anuncios as Record<string, unknown>[]) : [];
+    return list
+      .filter((a) => typeof a.carrinho === "number")
+      .map((a) => ({
+        carId: a.carrinho as number,
+        askPrice: typeof a.preco_inicial === "number" ? a.preco_inicial : NaN,
+        reasoning: String(a.justificativa ?? ""),
+      }));
   }
 
   async respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]> {

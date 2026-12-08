@@ -12,8 +12,7 @@ import {
 } from "@/app/actions";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
-import { lotStartPrice } from "@/domain/auction";
-import { getOpenAuction, teamsNeedingCars } from "@/server/auction";
+import { carsForNextAuction, getOpenAuction, teamsNeedingCars } from "@/server/auction";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 
@@ -47,7 +46,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
 
   if (!auction) {
     const [cars, past] = await Promise.all([
-      db.car.findMany({ where: { teamId: null, kind: "MERCADO" } }),
+      carsForNextAuction(),
       db.auction.findMany({ where: { status: "ENCERRADO" }, orderBy: { id: "desc" }, include: { lots: true } }),
     ]);
     return (
@@ -57,8 +56,10 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Iniciar leilão</h2>
           <p className="muted">
-            {cars.length} carrinho(s) sem equipe vão a leilão, um por vez, do mais caro ao mais barato. Cada escuderia
-            tem um agente que decide o lance seguindo as regras e a própria personalidade.
+            {cars.filter((c) => c.sellerTeamId === null).length} carrinho(s) sem equipe e{" "}
+            {cars.filter((c) => c.sellerTeamId !== null).length} anunciado(s) pelas escuderias vão a leilão, um por vez,
+            do mais caro ao mais barato. Cada escuderia tem um agente que decide o lance seguindo as regras e a própria
+            personalidade. Os anúncios são decididos pelos agentes no reinício de cada temporada (veja <Link href="/equipes">Equipes</Link>).
           </p>
           <form action={startAuctionAction} className="inline">
             <label>
@@ -70,9 +71,8 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
           {cars.length > 0 && (
             <p className="muted">
               Ordem:{" "}
-              {[...cars]
-                .sort((a, b) => lotStartPrice(b) - lotStartPrice(a))
-                .map((c) => `${carLabel(c)} (${lotStartPrice(c)} CR)`)
+              {cars
+                .map((c) => `${c.name} (${c.startPrice} CR${c.car.team ? `, ${c.car.team.name}` : ""})`)
                 .join(", ")}
             </p>
           )}
@@ -210,6 +210,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
                 <td>{l.order}</td>
                 <td>
                   <Link href={`/carrinhos/${l.carId}`}>{carLabel(l.car)}</Link>
+                  {l.sellerTeamId !== null && <span className="muted"> · anunciado pela {teamName.get(l.sellerTeamId)}</span>}
                 </td>
                 <td className="num">{l.startPrice} CR</td>
                 <td>

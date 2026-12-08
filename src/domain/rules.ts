@@ -10,6 +10,9 @@ export const MIN_AVAILABLE_CARS = 4;
 export const MIN_SQUAD = 4;
 export const MAX_SQUAD = 6;
 
+/** Em GP individual, a equipe dona recebe em CR 5 vezes os pontos do carrinho (50, 45... até 5). */
+export const INDIVIDUAL_PRIZE_PER_POINT = 5;
+
 /** Pontos por carrinho por colocação da equipe em GP por equipe (1.ª a 4.ª). */
 export const TEAM_MODALITY_POINTS = [20, 15, 10, 5] as const;
 
@@ -26,6 +29,14 @@ export function individualPoints(position: number, participants: number): number
   if (position > participants) throw new Error("Posição maior que o número de participantes");
   const top = Math.min(10, participants);
   return position <= top ? top - position + 1 : 0;
+}
+
+/**
+ * Prêmio em CR de um carrinho em GP individual: 50 para o 1.º, caindo 5 por posição até 5 no 10.º.
+ * Com menos de 10 participantes, o 1.º recebe 5 vezes o número de participantes (8 carrinhos: 40, 35...).
+ */
+export function individualPrize(position: number, participants: number): number {
+  return individualPoints(position, participants) * INDIVIDUAL_PRIZE_PER_POINT;
 }
 
 /** Pontos por carrinho para a equipe que terminou em `position` num GP por equipe. */
@@ -94,7 +105,7 @@ function sumCredits(entries: TeamCredit[]): TeamCredit[] {
 
 /**
  * GP individual: cada carrinho pontua pela colocação, e a equipe dona recebe
- * em CR o mesmo valor dos pontos. Carrinho sem equipe pontua mas não gera CR.
+ * em CR 5 vezes os pontos (50 a 5). Carrinho sem equipe pontua mas não gera CR.
  */
 export function scoreIndividualGp(cars: CarRef[], placements: Placement[]): GpOutcome {
   const errors = validateIndividualPlacements(placements, cars.map((c) => c.id));
@@ -111,7 +122,7 @@ export function scoreIndividualGp(cars: CarRef[], placements: Placement[]): GpOu
     };
   });
   const credits = sumCredits(
-    scores.filter((s) => s.ownerTeamId !== null).map((s) => ({ teamId: s.ownerTeamId!, amount: s.points })),
+    scores.filter((s) => s.ownerTeamId !== null).map((s) => ({ teamId: s.ownerTeamId!, amount: s.points * INDIVIDUAL_PRIZE_PER_POINT })),
   );
   return { scores, credits };
 }

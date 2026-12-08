@@ -4,6 +4,7 @@ import {
   canInvest,
   drawUnownedCars,
   individualPoints,
+  individualPrize,
   scoreIndividualGp,
   scoreTeamGp,
   sortStandings,
@@ -25,6 +26,16 @@ describe("individualPoints", () => {
   });
 });
 
+describe("individualPrize", () => {
+  it("paga 50 a 5 CR com 10 ou mais participantes", () => {
+    expect([1, 2, 10, 11].map((p) => individualPrize(p, 12))).toEqual([50, 45, 5, 0]);
+  });
+
+  it("com 8 participantes, paga 40, 35... até 5", () => {
+    expect([1, 2, 3, 8].map((p) => individualPrize(p, 8))).toEqual([40, 35, 30, 5]);
+  });
+});
+
 describe("validateIndividualPlacements", () => {
   it("aponta posição repetida e carrinho faltando", () => {
     const errors = validateIndividualPlacements(
@@ -40,7 +51,7 @@ describe("validateIndividualPlacements", () => {
 });
 
 describe("scoreIndividualGp", () => {
-  it("credita à equipe dona os pontos em CR e não credita carrinho sem equipe", () => {
+  it("credita à equipe dona 5 CR por ponto e não credita carrinho sem equipe", () => {
     const outcome = scoreIndividualGp(
       [
         { id: 1, teamId: 10 },
@@ -54,7 +65,7 @@ describe("scoreIndividualGp", () => {
       ],
     );
     expect(outcome.scores.find((s) => s.carId === 2)?.points).toBe(3);
-    expect(outcome.credits).toEqual([{ teamId: 10, amount: 2 + 1 }]);
+    expect(outcome.credits).toEqual([{ teamId: 10, amount: (2 + 1) * 5 }]);
   });
 });
 

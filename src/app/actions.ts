@@ -15,6 +15,7 @@ import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars"
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
+import { closeSeason, createTeam, runAgentListings } from "@/server/seasons";
 import {
   closeWindow,
   nextCycle,
@@ -381,4 +382,69 @@ export async function closeWindowAction(windowId: number) {
     back("/mercado", { erro: message(error) });
   }
   back("/mercado", { ok: "Janela fechada." });
+}
+
+export async function createTeamAction(form: FormData) {
+  let status: string;
+  try {
+    const name = text(form, "name");
+    if (!name) throw new Error("O nome da escuderia é obrigatório.");
+    const team = await createTeam({
+      name,
+      themeDriver: text(form, "themeDriver"),
+      agentName: text(form, "agentName"),
+      agentPersonality: text(form, "agentPersonality"),
+      f1CarName: text(form, "f1CarName"),
+    });
+    status = team.status;
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", {
+    ok:
+      status === "ATIVA"
+        ? "Escuderia criada com 1.000 CR. Ela já disputa esta temporada."
+        : "Escuderia criada com 1.000 CR. Como a temporada está em andamento, ela estreia na próxima.",
+  });
+}
+
+function listingSummary(results: { team: string; listed: number; notes: string[] }[]): string {
+  const total = results.reduce((sum, r) => sum + r.listed, 0);
+  const who = results.filter((r) => r.listed > 0).map((r) => `${r.team} (${r.listed})`).join(", ");
+  const skipped = results.filter((r) => r.notes.length > 0).length;
+  return `Os agentes puseram ${total} carrinho(s) no leilão${who ? `: ${who}` : ""}.` +
+    (skipped ? ` ${skipped} escuderia(s) tiveram anúncios recusados pelas regras.` : "");
+}
+
+export async function closeSeasonAction(form: FormData) {
+  let name: string;
+  try {
+    name = text(form, "name") ?? "";
+    if (!name) throw new Error("Dê um nome à nova temporada.");
+    if (text(form, "confirm") !== "on") throw new Error("Marque a confirmação para encerrar a temporada.");
+    await closeSeason(name);
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  const done = `${name} começou. Os carrinhos continuam nas equipes, o caixa voltou a 1.000 CR e o prêmio de construtores foi pago.`;
+  let listings: string;
+  try {
+    listings = listingSummary(await runAgentListings());
+  } catch (error) {
+    back("/equipes", { erro: `${done} Mas os agentes não decidiram os anúncios: ${message(error)} Use o botão "Pedir anúncios aos agentes".` });
+  }
+  back("/equipes", { ok: `${done} ${listings}` });
+}
+
+export async function runAgentListingsAction() {
+  let summary: string;
+  try {
+    summary = listingSummary(await runAgentListings());
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/equipes", { ok: summary });
 }

@@ -16,11 +16,12 @@ model Season {
   gps       Gp[]
 }
 
-/// Escuderia. As históricas (ex.: Ferrari) ficam só no histórico.
+/// Escuderia. As históricas (ex.: Ferrari) ficam só no histórico. Uma equipe criada com a
+/// temporada em andamento fica AGUARDANDO e estreia na próxima.
 model Team {
   id           Int           @id @default(autoincrement())
   name         String        @unique
-  status       String        @default("ATIVA") // ATIVA | HISTORICA
+  status       String        @default("ATIVA") // ATIVA | AGUARDANDO | HISTORICA
   themeDriver  String?
   cash         Int           @default(0) // em CR
   agentName    String?
@@ -45,6 +46,8 @@ model Car {
   status                  String    @default("DISPONIVEL") // DISPONIVEL | MANUTENCAO
   maintenanceGpsRemaining Int       @default(0)
   personality             String? // Personalidade: texto livre usado pelos agentes
+  /// Preço inicial pedido pela escuderia dona para o próximo leilão (nulo = não anunciado).
+  auctionAskPrice         Int?
   notes                   String?
   teamId                  Int?
   team                    Team?     @relation(fields: [teamId], references: [id])
@@ -197,6 +200,8 @@ model AuctionLot {
   car          Car       @relation(fields: [carId], references: [id])
   order        Int
   startPrice   Int
+  /// Escuderia que pôs o carrinho em leilão (nulo = carrinho sem equipe). Recebe o valor da venda.
+  sellerTeamId Int?
   /// PENDENTE | DESEMPATE | AGUARDANDO_CONFIRMACAO | VENDIDO | SEM_VENDA
   status       String    @default("PENDENTE")
   winnerTeamId Int?
