@@ -3,26 +3,24 @@ import { DEFAULT_PERSONALITY } from "@/agents/template";
 import {
   closeSeasonAction,
   createTeamAction,
-  listCarAction,
-  unlistCarAction,
+  runAgentListingsAction,
   updateTeamAgentAction,
 } from "@/app/actions";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
-import { lotStartPrice } from "@/domain/auction";
 import { MAX_SQUAD, MIN_SQUAD } from "@/domain/rules";
 import { seasonInProgress, STARTING_CASH } from "@/domain/seasons";
-import { getOpenAuction } from "@/server/auction";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { getActiveSeason } from "@/server/gps";
+import { agentListingsOpen } from "@/server/seasons";
 
 export const dynamic = "force-dynamic";
 
 export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const flash = await searchParams;
   const season = await getActiveSeason();
-  const [teams, unowned, concluded, openAuction] = await Promise.all([
+  const [teams, unowned, concluded, listingsOpen] = await Promise.all([
     db.team.findMany({
       where: { status: { in: ["ATIVA", "AGUARDANDO"] } },
       include: {
@@ -33,10 +31,9 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
     }),
     db.car.count({ where: { teamId: null } }),
     db.gp.count({ where: { seasonId: season.id, status: "CONCLUIDO" } }),
-    getOpenAuction(),
+    agentListingsOpen(),
   ]);
   const inProgress = seasonInProgress(concluded);
-  const canList = !inProgress && !openAuction;
 
   return (
     <>
@@ -45,12 +42,19 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
       <p className="muted">
         Elenco de {MIN_SQUAD} a {MAX_SQUAD} carrinhos por equipe após o leilão, contando o carro de F1. Carrinhos sem
         equipe: {unowned}.{" "}
-        {canList
-          ? "Começo de temporada: cada escuderia pode pôr carrinhos seus no próximo leilão, com o preço inicial que escolher."
-          : inProgress
-            ? "A temporada já está em andamento: anúncios para leilão só no começo da próxima."
-            : "Há um leilão em andamento: os anúncios voltam quando ele terminar."}
+        No reinício de cada temporada, a partir da segunda, o agente de cada escuderia decide quais carrinhos põe no
+        leilão e por qual preço inicial.
       </p>
+      {listingsOpen && (
+        <section className="card">
+          <form action={runAgentListingsAction} className="inline">
+            <span className="muted">
+              Os anúncios foram pedidos aos agentes ao encerrar a temporada. Pedir de novo substitui os anúncios atuais.
+            </span>
+            <SubmitButton pending="Os agentes estão decidindo…">Pedir anúncios aos agentes</SubmitButton>
+          </form>
+        </section>
+      )}
       <div className="grid">
         {teams.map((team) => (
           <section className="card" key={team.id}>
@@ -95,26 +99,6 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
                         {car.auctionAskPrice !== null && <span className="badge">no leilão por {car.auctionAskPrice} CR</span>}
                       </td>
                       <td className="num">Ef. {car.efficiency}</td>
-                      {canList && team.status === "ATIVA" && (
-                        <td>
-                          {car.kind === "F1" ? null : car.auctionAskPrice !== null ? (
-                            <form action={unlistCarAction.bind(null, car.id)} className="inline">
-                              <button type="submit" className="secondary">Retirar do leilão</button>
-                            </form>
-                          ) : (
-                            <details>
-                              <summary>Pôr em leilão</summary>
-                              <form action={listCarAction.bind(null, car.id)} className="inline">
-                                <label>
-                                  Preço inicial (CR)
-                                  <input name="askPrice" type="number" min={1} step={1} defaultValue={lotStartPrice(car)} required />
-                                </label>
-                                <button type="submit">Anunciar</button>
-                              </form>
-                            </details>
-                          )}
-                        </td>
-                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -176,7 +160,8 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
         <h2 style={{ marginTop: 0 }}>Encerrar a {season.name}</h2>
         <p className="muted">
           Fecha a temporada e abre a próxima. Cada escuderia mantém os seus carrinhos, mas o caixa de todas volta a{" "}
-          {STARTING_CASH} CR. As escuderias que aguardavam estreiam. Feche antes o leilão e a janela de transferências
+          {STARTING_CASH} CR. Em seguida, os 3 primeiros em construtores recebem 300, 200 e 100 CR, as escuderias que
+          aguardavam estreiam e os agentes decidem quais carrinhos põem no leilão (isso pode levar alguns minutos). Feche antes o leilão e a janela de transferências
           que estiverem abertos.
         </p>
         <form action={closeSeasonAction} className="stack">

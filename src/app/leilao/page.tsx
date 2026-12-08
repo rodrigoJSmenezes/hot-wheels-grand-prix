@@ -59,7 +59,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
             {cars.filter((c) => c.sellerTeamId === null).length} carrinho(s) sem equipe e{" "}
             {cars.filter((c) => c.sellerTeamId !== null).length} anunciado(s) pelas escuderias vão a leilão, um por vez,
             do mais caro ao mais barato. Cada escuderia tem um agente que decide o lance seguindo as regras e a própria
-            personalidade. Os anúncios são feitos em <Link href="/equipes">Equipes</Link>, no começo da temporada.
+            personalidade. Os anúncios são decididos pelos agentes no reinício de cada temporada (veja <Link href="/equipes">Equipes</Link>).
           </p>
           <form action={startAuctionAction} className="inline">
             <label>

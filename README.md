@@ -16,7 +16,8 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
   Uma modalidade só pode ser editada ou excluída enquanto nenhum GP dela tiver resultado lançado.
 - **Lançamento de resultados**, com correção posterior:
   - GP individual: 10 pontos para o 1º, caindo 1 por posição até o 10º. Com menos de 10 carrinhos,
-    o 1º faz tantos pontos quanto o número de participantes. A equipe dona recebe o mesmo valor em CR.
+    o 1º faz tantos pontos quanto o número de participantes. A equipe dona recebe 5 vezes os pontos em CR
+    (50 CR para o 1º, caindo 5 por posição; com 8 carrinhos, 40, 35...).
   - GP por equipe: só as 4 primeiras pontuam (20, 15, 10 e 5 por carrinho do elenco, inclusive em
     manutenção) e a equipe recebe o mesmo valor em CR por carrinho que possui. Carrinhos sem equipe
     são sorteados entre as equipes e pontuam, mas não geram CR.

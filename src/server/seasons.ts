@@ -2,10 +2,23 @@
  * Novas equipes, virada de temporada e carrinhos que as escuderias põem no próximo leilão.
  * As regras ficam em src/domain/seasons.ts.
  */
-import { listingErrors, newTeamStatus, seasonTurnover, STARTING_CASH } from "@/domain/seasons";
+import { agentBackend, type AgentBackend } from "@/agents";
+import type { ListingContext, MarketCarSheet } from "@/agents/template";
+import type { ListingDecision } from "@/agents/types";
+import { lotStartPrice } from "@/domain/auction";
+import {
+  agentListingsAllowed,
+  constructorsPrizes,
+  listingErrors,
+  newTeamStatus,
+  seasonTurnover,
+  STARTING_CASH,
+} from "@/domain/seasons";
+import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
 import { getActiveSeason } from "./gps";
+import { constructorsStandings } from "./standings";
 
 export async function concludedGpsInActiveSeason() {
   const season = await getActiveSeason();
@@ -60,6 +73,9 @@ export async function closeSeason(nextSeasonName: string) {
   if (await db.auction.findFirst({ where: { status: "ABERTO" } })) throw new Error("Encerre o leilão em andamento antes.");
   if (await db.transferWindow.findFirst({ where: { status: "ABERTA" } })) throw new Error("Feche a janela de transferências antes.");
 
+  const standings = await constructorsStandings(season.id);
+  const prizes = constructorsPrizes(standings.map((s) => ({ teamId: s.id, rank: s.rank, points: s.points })));
+
   return db.$transaction(async (tx) => {
     const teams = await tx.team.findMany();
     const turnover = seasonTurnover(teams);
@@ -76,56 +92,119 @@ export async function closeSeason(nextSeasonName: string) {
         },
       });
     }
+    // O prêmio de construtores é pago depois do reinício, e fica para a nova temporada.
+    for (const p of prizes) {
+      await tx.team.update({ where: { id: p.teamId }, data: { cash: { increment: p.amount } } });
+      await tx.transaction.create({
+        data: {
+          teamId: p.teamId,
+          type: "PREMIO_CONSTRUTORES",
+          amount: p.amount,
+          description: `Prêmio de construtores da ${season.name}: ${p.rank}º lugar`,
+        },
+      });
+    }
     if (turnover.debuts.length) {
       await tx.team.updateMany({ where: { id: { in: turnover.debuts } }, data: { status: "ATIVA" } });
     }
-    return { season: next, debuts: turnover.debuts.length, adjusted: turnover.cashAdjustments.length };
+    return { season: next, debuts: turnover.debuts.length, adjusted: turnover.cashAdjustments.length, prizes: prizes.length };
   });
 }
 
-/** A escuderia põe um carrinho seu no próximo leilão, com o preço inicial que escolher. */
-export async function listCarForAuction(carId: number, askPrice: number) {
-  const car = await db.car.findUniqueOrThrow({ where: { id: carId }, include: { team: true } });
-  if (!car.team) throw new Error("Carrinho sem equipe já vai a leilão automaticamente.");
-  const [squadSize, alreadyListed, concluded, auction] = await Promise.all([
-    db.car.count({ where: { teamId: car.team.id } }),
-    db.car.count({ where: { teamId: car.team.id, auctionAskPrice: { not: null }, id: { not: car.id } } }),
+/** Os agentes podem decidir os anúncios agora? (reinício de temporada, a partir da segunda) */
+export async function agentListingsOpen() {
+  const [seasonsSoFar, concluded, auction] = await Promise.all([
+    db.season.count(),
     concludedGpsInActiveSeason(),
     db.auction.findFirst({ where: { status: "ABERTO" } }),
   ]);
-  const errors = listingErrors({
-    car,
-    teamId: car.team.id,
-    teamStatus: car.team.status,
-    askPrice,
-    squadSize,
-    alreadyListed,
-    concludedGpsInActiveSeason: concluded,
-    auctionOpen: !!auction,
-  });
-  if (errors.length) throw new Error(errors.join(" "));
-  await db.$transaction([
-    db.car.update({ where: { id: carId }, data: { auctionAskPrice: askPrice } }),
-    db.carChange.create({
-      data: {
-        carId,
-        field: "auctionAskPrice",
-        oldValue: car.auctionAskPrice === null ? null : String(car.auctionAskPrice),
-        newValue: String(askPrice),
-        reason: `${car.team.name} pôs ${carLabel(car)} no próximo leilão`,
-      },
-    }),
-  ]);
+  return agentListingsAllowed({ seasonsSoFar, concludedGpsInActiveSeason: concluded, auctionOpen: !!auction });
 }
 
-/** Retira o carrinho do próximo leilão (antes de o leilão começar). */
-export async function unlistCar(carId: number) {
-  const car = await db.car.findUniqueOrThrow({ where: { id: carId } });
-  if (car.auctionAskPrice === null) return;
-  await db.$transaction([
-    db.car.update({ where: { id: carId }, data: { auctionAskPrice: null } }),
-    db.carChange.create({
-      data: { carId, field: "auctionAskPrice", oldValue: String(car.auctionAskPrice), newValue: null, reason: "Retirado do próximo leilão" },
-    }),
+/** Tentativas que o agente tem para corrigir anúncios recusados pelas regras. */
+const LISTING_ATTEMPTS = 2;
+
+/**
+ * No reinício da temporada, cada agente decide quais carrinhos da sua escuderia vão ao leilão e por
+ * qual preço inicial. Rodar de novo substitui os anúncios anteriores. Devolve quantos carrinhos entraram.
+ */
+export async function runAgentListings(backend: AgentBackend = agentBackend()) {
+  if (!(await agentListingsOpen())) {
+    throw new Error("Os agentes só decidem os anúncios no reinício da temporada (a partir da segunda), antes do 1º GP e do leilão.");
+  }
+  const season = await getActiveSeason();
+  const [teams, { cars, sheet }, unowned] = await Promise.all([
+    db.team.findMany({ where: { status: "ATIVA" }, orderBy: { name: "asc" } }),
+    loadCarSheets(),
+    db.car.findMany({ where: { teamId: null, kind: "MERCADO" } }),
   ]);
+  const squadOf = (teamId: number): MarketCarSheet[] =>
+    cars.filter((c) => c.teamId === teamId).map((c) => ({ ...sheet(c), id: c.id }));
+
+  // Rodar de novo recomeça do zero.
+  await db.car.updateMany({ where: { auctionAskPrice: { not: null } }, data: { auctionAskPrice: null } });
+
+  const results = await Promise.all(
+    teams.map(async (team) => {
+      const me = { cash: team.cash, squad: squadOf(team.id) };
+      if (me.squad.filter((c) => c.kind !== "F1").length === 0) return { team: team.name, listed: 0, notes: [] as string[] };
+      const ctx: ListingContext = {
+        season: season.name,
+        me,
+        others: teams.filter((t) => t.id !== team.id).map((t) => ({ teamName: t.name, cash: t.cash, squad: squadOf(t.id) })),
+        unowned: unowned.map((c) => ({ name: carLabel(c), startPrice: lotStartPrice(c) })),
+      };
+      let errors: string[] = [];
+      for (let attempt = 0; attempt < LISTING_ATTEMPTS; attempt++) {
+        let decisions: ListingDecision[];
+        try {
+          decisions = await backend.list(
+            { teamName: team.name, agentName: team.agentName, personality: team.agentPersonality },
+            { ...ctx, previousErrors: errors.length ? errors : undefined },
+          );
+        } catch (error) {
+          if (isSetupError(error)) throw new AgentSetupError(error);
+          return { team: team.name, listed: 0, notes: [`Sem resposta do agente: ${error instanceof Error ? error.message : error}`] };
+        }
+        errors = [];
+        const accepted: ListingDecision[] = [];
+        for (const d of decisions) {
+          const car = cars.find((c) => c.id === d.carId);
+          const problems = car
+            ? listingErrors({
+                car,
+                teamId: team.id,
+                teamStatus: team.status,
+                askPrice: d.askPrice,
+                squadSize: me.squad.length,
+                alreadyListed: accepted.length,
+                concludedGpsInActiveSeason: 0,
+                auctionOpen: false,
+              })
+            : ["Carrinho inexistente."];
+          if (problems.length) errors.push(`#${d.carId} por ${d.askPrice} CR: ${problems.join(" ")}`);
+          else if (!accepted.some((a) => a.carId === d.carId)) accepted.push(d);
+        }
+        if (errors.length === 0 || attempt === LISTING_ATTEMPTS - 1) {
+          for (const d of accepted) {
+            const car = cars.find((c) => c.id === d.carId)!;
+            await db.car.update({ where: { id: d.carId }, data: { auctionAskPrice: d.askPrice } });
+            await db.carChange.create({
+              data: {
+                carId: d.carId,
+                field: "auctionAskPrice",
+                oldValue: null,
+                newValue: String(d.askPrice),
+                reason: `${team.name} pôs ${carLabel(car)} no leilão da ${season.name}: ${d.reasoning}`,
+              },
+            });
+          }
+          return { team: team.name, listed: accepted.length, notes: errors };
+        }
+      }
+      return { team: team.name, listed: 0, notes: errors };
+    }),
+  );
+  return results;
 }
+

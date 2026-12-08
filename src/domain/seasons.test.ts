@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { listingErrors, newTeamStatus, seasonInProgress, seasonTurnover, STARTING_CASH, type ListingCheck } from "./seasons";
+import {
+  agentListingsAllowed,
+  constructorsPrizes,
+  listingErrors,
+  newTeamStatus,
+  seasonInProgress,
+  seasonTurnover,
+  STARTING_CASH,
+  type ListingCheck,
+} from "./seasons";
 
 describe("nova equipe", () => {
   it("começa com 1.000 CR", () => {
@@ -82,5 +91,35 @@ describe("carrinho da escuderia no leilão", () => {
 
   it("equipe que aguarda a próxima temporada não anuncia", () => {
     expect(listingErrors({ ...ok, teamStatus: "AGUARDANDO" })).toHaveLength(1);
+  });
+});
+
+describe("prêmio de construtores", () => {
+  it("paga 300, 200 e 100 CR aos 3 primeiros com pontos", () => {
+    const prizes = constructorsPrizes([
+      { teamId: 7, rank: 1, points: 90 },
+      { teamId: 3, rank: 2, points: 60 },
+      { teamId: 5, rank: 3, points: 10 },
+      { teamId: 1, rank: 4, points: 5 },
+    ]);
+    expect(prizes).toEqual([
+      { teamId: 7, rank: 1, amount: 300 },
+      { teamId: 3, rank: 2, amount: 200 },
+      { teamId: 5, rank: 3, amount: 100 },
+    ]);
+  });
+
+  it("não paga quem terminou sem pontos", () => {
+    expect(constructorsPrizes([{ teamId: 1, rank: 1, points: 0 }])).toEqual([]);
+  });
+});
+
+describe("anúncios decididos pelos agentes", () => {
+  it("só a partir da segunda temporada, antes do primeiro GP e sem leilão aberto", () => {
+    const base = { seasonsSoFar: 2, concludedGpsInActiveSeason: 0, auctionOpen: false };
+    expect(agentListingsAllowed(base)).toBe(true);
+    expect(agentListingsAllowed({ ...base, seasonsSoFar: 1 })).toBe(false);
+    expect(agentListingsAllowed({ ...base, concludedGpsInActiveSeason: 1 })).toBe(false);
+    expect(agentListingsAllowed({ ...base, auctionOpen: true })).toBe(false);
   });
 });

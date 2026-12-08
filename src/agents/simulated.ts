@@ -5,8 +5,8 @@
 import { minimumBid } from "@/domain/auction";
 import { MIN_SQUAD } from "@/domain/rules";
 import { MAX_SQUAD } from "@/domain/rules";
-import type { AgentIdentity, BidContext, ProposalContext, ResponseContext, VoteContext } from "./template";
-import type { AgentBackend, BidDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
+import type { AgentIdentity, BidContext, ListingContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+import type { AgentBackend, BidDecision, ListingDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
 
 /** Número estável em [0, 1) a partir de um texto, para variar as decisões sem sorteio. */
 function stable(text: string): number {
@@ -39,6 +39,15 @@ export class SimulatedAgentBackend implements AgentBackend {
   async vote(identity: AgentIdentity, ctx: VoteContext): Promise<VoteDecision> {
     const sorted = [...ctx.tied].sort((a, b) => a.squadSize - b.squadSize || stable(identity.teamName + a.teamName) - stable(identity.teamName + b.teamName));
     return { choiceTeamName: sorted[0].teamName, reasoning: "Vota na escuderia com o menor elenco." };
+  }
+
+  /** Com elenco folgado, às vezes anuncia o carrinho de menor eficiência, 10 CR acima do valor. */
+  async list(identity: AgentIdentity, ctx: ListingContext): Promise<ListingDecision[]> {
+    if (ctx.me.squad.length <= MIN_SQUAD) return [];
+    const car = ctx.me.squad.filter((c) => c.kind !== "F1").sort((a, b) => a.efficiency - b.efficiency || a.id - b.id)[0];
+    if (!car || stable(`${identity.teamName}|${ctx.season}|${car.id}`) < 0.5) return [];
+    const price = (car.currentValue || car.initialPrice) + 10;
+    return [{ carId: car.id, askPrice: price, reasoning: `Põe o ${car.name} no leilão por ${price} CR.` }];
   }
 
   /** Às vezes oferece comprar o carrinho mais barato de uma escuderia com elenco folgado. */

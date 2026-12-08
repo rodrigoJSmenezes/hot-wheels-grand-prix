@@ -6,10 +6,11 @@
  * - Uma equipe criada com a temporada em andamento (algum GP já concluído) não disputa essa
  *   temporada: fica aguardando e estreia na próxima.
  * - Na virada de temporada as equipes mantêm o patrimônio (carrinhos), mas o caixa volta a 1.000 CR.
- * - No começo de cada temporada (nenhum GP concluído), a escuderia pode pôr carrinhos seus no
- *   próximo leilão, com o preço inicial que escolher.
+ * - O prêmio de construtores (300, 200 e 100 CR) é pago depois desse reinício.
+ * - No reinício de cada temporada (a partir da segunda, antes do 1º GP), o agente de cada escuderia
+ *   decide quais carrinhos seus vão ao leilão, com o preço inicial que escolher.
  */
-import { MIN_SQUAD } from "./rules";
+import { CONSTRUCTORS_PRIZES, MIN_SQUAD } from "./rules";
 
 export const STARTING_CASH = 1000;
 
@@ -81,4 +82,23 @@ export function listingErrors(c: ListingCheck): string[] {
     errors.push(`A escuderia ficaria com menos de ${MIN_SQUAD} carrinhos se todos os anunciados fossem vendidos.`);
   }
   return errors;
+}
+
+/**
+ * Prêmio de construtores da temporada que termina: 300, 200 e 100 CR para os 3 primeiros com pontos.
+ * É pago depois do reinício do caixa, então vale para a temporada seguinte.
+ */
+export function constructorsPrizes(standings: { teamId: number; rank: number; points: number }[]): { teamId: number; rank: number; amount: number }[] {
+  return standings
+    .filter((s) => s.points > 0 && s.rank >= 1 && s.rank <= CONSTRUCTORS_PRIZES.length)
+    .map((s) => ({ teamId: s.teamId, rank: s.rank, amount: CONSTRUCTORS_PRIZES[s.rank - 1] }));
+}
+
+/**
+ * Os agentes decidem os anúncios do leilão só no reinício da temporada: a partir da segunda temporada
+ * do app, antes do primeiro GP concluído e sem leilão em andamento. Na primeira temporada valem os
+ * preços já cadastrados.
+ */
+export function agentListingsAllowed(c: { seasonsSoFar: number; concludedGpsInActiveSeason: number; auctionOpen: boolean }): boolean {
+  return c.seasonsSoFar > 1 && !seasonInProgress(c.concludedGpsInActiveSeason) && !c.auctionOpen;
 }

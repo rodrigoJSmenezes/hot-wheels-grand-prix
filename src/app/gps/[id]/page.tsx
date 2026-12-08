@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteGpAction, drawAction, individualResultAction, teamResultAction, updateGpAction } from "@/app/actions";
 import { Flash } from "@/components/Flash";
-import { individualPoints, TEAM_MODALITY_POINTS } from "@/domain/rules";
+import { individualPoints, individualPrize, TEAM_MODALITY_POINTS } from "@/domain/rules";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { individualParticipants } from "@/server/gps";
@@ -164,7 +164,7 @@ async function IndividualEntry({
       <h2>{done ? "Corrigir resultado" : "Lançar resultado"}</h2>
       <p className="muted">
         {n} carrinhos disponíveis participam (os que estão em manutenção ficam de fora). Pontuação: o 1º faz{" "}
-        {individualPoints(1, Math.max(n, 1))} pontos, caindo 1 por posição; a equipe dona recebe o mesmo valor em CR.
+        {individualPoints(1, Math.max(n, 1))} pontos, caindo 1 por posição; a equipe dona recebe 5 vezes os pontos em CR ({individualPrize(1, Math.max(n, 1))} CR para o 1º, caindo 5 por posição).
         {done && " Uma correção recalcula pontos e prêmios."}
       </p>
       <form action={individualResultAction.bind(null, gpId)}>

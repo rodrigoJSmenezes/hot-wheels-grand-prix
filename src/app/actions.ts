@@ -15,7 +15,7 @@ import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars"
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
-import { closeSeason, createTeam, listCarForAuction, unlistCar } from "@/server/seasons";
+import { closeSeason, createTeam, runAgentListings } from "@/server/seasons";
 import {
   closeWindow,
   nextCycle,
@@ -409,6 +409,14 @@ export async function createTeamAction(form: FormData) {
   });
 }
 
+function listingSummary(results: { team: string; listed: number; notes: string[] }[]): string {
+  const total = results.reduce((sum, r) => sum + r.listed, 0);
+  const who = results.filter((r) => r.listed > 0).map((r) => `${r.team} (${r.listed})`).join(", ");
+  const skipped = results.filter((r) => r.notes.length > 0).length;
+  return `Os agentes puseram ${total} carrinho(s) no leilão${who ? `: ${who}` : ""}.` +
+    (skipped ? ` ${skipped} escuderia(s) tiveram anúncios recusados pelas regras.` : "");
+}
+
 export async function closeSeasonAction(form: FormData) {
   let name: string;
   try {
@@ -420,27 +428,23 @@ export async function closeSeasonAction(form: FormData) {
     back("/equipes", { erro: message(error) });
   }
   revalidatePath("/", "layout");
-  back("/equipes", { ok: `${name} começou. Os carrinhos continuam nas equipes, e o caixa de todas voltou a 1.000 CR.` });
+  const done = `${name} começou. Os carrinhos continuam nas equipes, o caixa voltou a 1.000 CR e o prêmio de construtores foi pago.`;
+  let listings: string;
+  try {
+    listings = listingSummary(await runAgentListings());
+  } catch (error) {
+    back("/equipes", { erro: `${done} Mas os agentes não decidiram os anúncios: ${message(error)} Use o botão "Pedir anúncios aos agentes".` });
+  }
+  back("/equipes", { ok: `${done} ${listings}` });
 }
 
-export async function listCarAction(carId: number, form: FormData) {
+export async function runAgentListingsAction() {
+  let summary: string;
   try {
-    const price = int(form, "askPrice");
-    if (price === null) throw new Error("Informe o preço inicial.");
-    await listCarForAuction(carId, price);
+    summary = listingSummary(await runAgentListings());
   } catch (error) {
     back("/equipes", { erro: message(error) });
   }
   revalidatePath("/", "layout");
-  back("/equipes", { ok: "Carrinho anunciado para o próximo leilão." });
-}
-
-export async function unlistCarAction(carId: number) {
-  try {
-    await unlistCar(carId);
-  } catch (error) {
-    back("/equipes", { erro: message(error) });
-  }
-  revalidatePath("/", "layout");
-  back("/equipes", { ok: "Carrinho retirado do próximo leilão." });
+  back("/equipes", { ok: summary });
 }

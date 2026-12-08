@@ -78,7 +78,7 @@ REGRAS DO LEILÃO (valem para todas as escuderias)
 
 CONTEXTO DO CAMPEONATO
 - Não há pilotos: cada carrinho Hot Wheels é um indivíduo, com idade, eficiência, personalidade e histórico.
-- Em GPs individuais, o carrinho pontua pela colocação e a escuderia dona recebe em CR o mesmo valor dos pontos.
+- Em GPs individuais, o carrinho pontua pela colocação (10 a 1) e a escuderia dona recebe 5 vezes isso em CR (50 a 5). Com menos de 10 carrinhos, o 1.º recebe 5 CR por participante (8 carrinhos: 40, 35...).
 - Em GPs por equipe, as 4 primeiras escuderias ganham CR por carrinho que possuem (20, 15, 10, 5).
 - Investir num carrinho custa 50 CR, tira o carrinho de 2 GPs para manutenção e dá +10 de eficiência. A escuderia precisa manter ao menos 4 carrinhos disponíveis.
 - No fim da temporada, os 3 primeiros em construtores recebem 300, 200 e 100 CR.
@@ -282,4 +282,61 @@ export function buildResponseRequest(ctx: ResponseContext): string {
     "",
     "Aceite ou recuse cada proposta, de acordo com a sua personalidade e os interesses da escuderia. Aceitar fecha a operação na hora. Registre com a ferramenta registrar_respostas.",
   ].join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Anúncios para o leilão na virada de temporada
+// ---------------------------------------------------------------------------
+
+export const LISTING_RULES = `
+REGRAS DOS ANÚNCIOS PARA O LEILÃO (valem para todas as escuderias)
+1. No reinício de cada temporada, antes do primeiro GP, cada escuderia decide se põe carrinhos seus no leilão da temporada. Pode não pôr nenhum.
+2. A escuderia escolhe o preço inicial de cada carrinho anunciado, em CR (número inteiro maior que zero). As ofertas começam desse valor.
+3. A escuderia não dá lance no próprio carrinho. Se ele for vendido, ela recebe o valor da venda. Se ninguém ofertar, ele continua com ela.
+4. O carro de F1 não pode ir a leilão.
+5. A escuderia não pode anunciar carrinhos que, vendidos todos, a deixem com menos de ${MIN_SQUAD} carrinhos (contando o de F1).
+6. O caixa de todas as escuderias acabou de voltar a 1.000 CR (mais o prêmio de construtores para as 3 primeiras). Vender bem agora dá caixa para comprar melhor no leilão.
+`.trim();
+
+export interface ListingContext {
+  season: string;
+  me: { cash: number; squad: MarketCarSheet[] };
+  others: MarketTeamSheet[];
+  /** Carrinhos sem equipe que também vão ao leilão. */
+  unowned: { name: string; startPrice: number }[];
+  /** Motivos de recusa dos anúncios inválidos da tentativa anterior. */
+  previousErrors?: string[];
+}
+
+export function buildListingSystemPrompt(identity: AgentIdentity): string {
+  return `${buildSystemPrompt(identity)}
+
+${LISTING_RULES}`;
+}
+
+export function buildListingRequest(ctx: ListingContext): string {
+  const sections = [
+    `${ctx.season.toUpperCase()}: ANÚNCIOS PARA O LEILÃO`,
+    "",
+    "SUA ESCUDERIA",
+    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length} carrinhos (de ${MIN_SQUAD} a ${MAX_SQUAD}).`,
+    ...ctx.me.squad.map((c) => `- ${marketCarLine(c)}`),
+    "",
+    "OUTRAS ESCUDERIAS",
+    ...ctx.others.flatMap((t) => [
+      `${t.teamName} (caixa ${t.cash} CR, ${t.squad.length} carrinhos):`,
+      ...t.squad.map((c) => `- ${marketCarLine(c)}`),
+    ]),
+    "",
+    "CARRINHOS SEM EQUIPE QUE JÁ VÃO AO LEILÃO",
+    ctx.unowned.length ? ctx.unowned.map((u) => `- ${u.name}: ${u.startPrice} CR`).join("\n") : "Nenhum.",
+  ];
+  if (ctx.previousErrors?.length) {
+    sections.push("", "SEUS ANÚNCIOS ANTERIORES FORAM RECUSADOS PELAS REGRAS:", ...ctx.previousErrors.map((e) => `- ${e}`), "Envie de novo, corrigidos, ou desista deles.");
+  }
+  sections.push(
+    "",
+    "Decida quais carrinhos seus vão ao leilão, e por qual preço inicial, de acordo com a sua personalidade e os interesses da escuderia. Lista vazia = nenhum. Identifique os carrinhos pelo número (#) e registre com a ferramenta registrar_anuncios.",
+  );
+  return sections.join("\n");
 }
