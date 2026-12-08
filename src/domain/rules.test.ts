@@ -8,6 +8,7 @@ import {
   scoreIndividualGp,
   scoreTeamGp,
   sortStandings,
+  teamModalityPrize,
   validateIndividualPlacements,
 } from "./rules";
 
@@ -69,8 +70,14 @@ describe("scoreIndividualGp", () => {
   });
 });
 
+describe("teamModalityPrize", () => {
+  it("paga 80, 60, 40 e 20 CR por carrinho às 4 primeiras equipes", () => {
+    expect([1, 2, 3, 4, 5].map(teamModalityPrize)).toEqual([80, 60, 40, 20, 0]);
+  });
+});
+
 describe("scoreTeamGp", () => {
-  it("paga 20 CR por carrinho do elenco da 1.ª equipe, inclusive os que não jogaram", () => {
+  it("paga 80 CR por carrinho do elenco da 1.ª equipe, inclusive os que não jogaram", () => {
     // Equipe 10 tem 6 carrinhos; equipe 20 tem 4.
     const roster = [1, 2, 3, 4, 5, 6].map((id) => ({ id, teamId: 10 }))
       .concat([7, 8, 9, 10].map((id) => ({ id, teamId: 20 })));
@@ -78,8 +85,8 @@ describe("scoreTeamGp", () => {
       { teamId: 10, position: 1 },
       { teamId: 20, position: 2 },
     ]);
-    expect(outcome.credits).toContainEqual({ teamId: 10, amount: 120 });
-    expect(outcome.credits).toContainEqual({ teamId: 20, amount: 60 });
+    expect(outcome.credits).toContainEqual({ teamId: 10, amount: 480 });
+    expect(outcome.credits).toContainEqual({ teamId: 20, amount: 240 });
     expect(outcome.scores.filter((s) => s.ownerTeamId === 10).every((s) => s.points === 20)).toBe(true);
   });
 
@@ -88,7 +95,7 @@ describe("scoreTeamGp", () => {
     const drawn = outcome.scores.find((s) => s.carId === 99)!;
     expect(drawn.points).toBe(20);
     expect(drawn.ownerTeamId).toBeNull();
-    expect(outcome.credits).toEqual([{ teamId: 10, amount: 20 }]);
+    expect(outcome.credits).toEqual([{ teamId: 10, amount: 80 }]);
   });
 
   it("equipes fora das 4 primeiras não pontuam e posição 5 é recusada", () => {

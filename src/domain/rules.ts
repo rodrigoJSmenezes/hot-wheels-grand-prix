@@ -16,6 +16,14 @@ export const INDIVIDUAL_PRIZE_PER_POINT = 5;
 /** Pontos por carrinho por colocação da equipe em GP por equipe (1.ª a 4.ª). */
 export const TEAM_MODALITY_POINTS = [20, 15, 10, 5] as const;
 
+/** Em GP por equipe, a equipe recebe 4 CR por ponto, por carrinho que possui (80, 60, 40, 20). */
+export const TEAM_PRIZE_PER_POINT = 4;
+
+/** Prêmio em CR por carrinho para a equipe que terminou em `position` num GP por equipe. */
+export function teamModalityPrize(position: number): number {
+  return teamModalityPoints(position) * TEAM_PRIZE_PER_POINT;
+}
+
 /** Prêmios de construtores no fim da temporada (1.º a 3.º), em CR. */
 export const CONSTRUCTORS_PRIZES = [300, 200, 100] as const;
 
@@ -136,7 +144,7 @@ export interface TeamPlacement {
  * GP por equipe (ex.: football): só as 4 primeiras equipes pontuam.
  * - Todo carrinho do elenco da equipe pontua, inclusive os que estão em manutenção.
  * - Carrinhos sem equipe sorteados para a equipe pontuam, mas não geram CR.
- * - A equipe recebe em CR o valor da tabela por carrinho que possui.
+ * - A equipe recebe 4 CR por ponto (80, 60, 40, 20) por carrinho que possui.
  *
  * `roster` = todos os carrinhos com dono (inclusive em manutenção).
  * `draw` = carrinho sem equipe -> equipe pela qual jogou.
@@ -168,7 +176,7 @@ export function scoreTeamGp(
     scores.push({ carId, position: null, points: pointsByTeam.get(teamId) ?? 0, ownerTeamId: null, playedForTeamId: teamId });
   }
   const credits = sumCredits(
-    scores.filter((s) => s.ownerTeamId !== null).map((s) => ({ teamId: s.ownerTeamId!, amount: s.points })),
+    scores.filter((s) => s.ownerTeamId !== null).map((s) => ({ teamId: s.ownerTeamId!, amount: s.points * TEAM_PRIZE_PER_POINT })),
   );
   return { scores, credits };
 }

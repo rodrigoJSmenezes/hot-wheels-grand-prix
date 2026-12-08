@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteGpAction, drawAction, individualResultAction, teamResultAction, updateGpAction } from "@/app/actions";
 import { Flash } from "@/components/Flash";
-import { individualPoints, individualPrize, TEAM_MODALITY_POINTS } from "@/domain/rules";
+import { individualPoints, individualPrize, TEAM_MODALITY_POINTS, teamModalityPrize } from "@/domain/rules";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { individualParticipants } from "@/server/gps";
@@ -239,7 +239,7 @@ function TeamEntry({
         <h2>{done ? "Corrigir resultado" : "Lançar resultado"}</h2>
         <p className="muted">
           Só as 4 primeiras equipes pontuam: {TEAM_MODALITY_POINTS.join(", ")} pontos por carrinho do elenco (inclusive em
-          manutenção) e o mesmo valor em CR por carrinho que a equipe possui.
+          manutenção) e {[1, 2, 3, 4].map(teamModalityPrize).join(", ")} CR por carrinho que a equipe possui.
         </p>
         <form action={teamResultAction.bind(null, gpId)} className="stack">
           {[1, 2, 3, 4].map((position) => (
