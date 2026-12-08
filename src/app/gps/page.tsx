@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  closeSeasonAction,
   createCircuitAction,
   createGpAction,
   createModalityAction,
@@ -7,6 +8,8 @@ import {
   updateModalityAction,
 } from "@/app/actions";
 import { Flash } from "@/components/Flash";
+import { SubmitButton } from "@/components/SubmitButton";
+import { STARTING_CASH } from "@/domain/seasons";
 import { db } from "@/server/db";
 import { getActiveSeason } from "@/server/gps";
 
@@ -159,6 +162,27 @@ export default async function GpsPage({ searchParams }: { searchParams: Promise<
           </form>
         </section>
       </div>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Encerrar a {season.name}</h2>
+        <p className="muted">
+          Fecha a temporada e abre a próxima. Cada escuderia mantém os seus carrinhos, mas o caixa de todas volta a{" "}
+          {STARTING_CASH} CR. Em seguida, os 3 primeiros em construtores recebem 300, 200 e 100 CR, as escuderias que
+          aguardavam estreiam e os agentes decidem quais carrinhos põem no leilão (isso pode levar alguns minutos). Feche antes o leilão e a janela de transferências que estiverem
+          abertos.
+        </p>
+        <form action={closeSeasonAction} className="stack">
+          <label>
+            Nome da nova temporada
+            <input name="name" required placeholder="Temporada 2027" />
+          </label>
+          <label>
+            <input type="checkbox" name="confirm" /> Confirmo que quero encerrar a {season.name}. Isso não pode ser
+            desfeito pelo app.
+          </label>
+          <SubmitButton pending="Encerrando…">Encerrar temporada</SubmitButton>
+        </form>
+      </section>
     </>
   );
 }
