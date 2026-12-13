@@ -442,7 +442,7 @@
     },
     {
       "id": 24,
-      "name": "Bulgatti Bolide",
+      "name": "Bugatti Bolide",
       "color": null,
       "kind": "MERCADO",
       "age": 1,
@@ -452,7 +452,7 @@
       "currentValue": 150,
       "status": "DISPONIVEL",
       "maintenanceGpsRemaining": 0,
-      "personality": "Apesar de relativamente jovem, é muito mais maduro que os outros da sua idade. Vindo da família Bulgatti, aprendeu que nem sempre será o melhor por isso, mas mesmo assim, lá no fundo, sente que deveria estar acima dos demais.\r\nRealista, humilde, mas um pouco egocêntrico.",
+      "personality": "Apesar de relativamente jovem, é muito mais maduro que os outros da sua idade. Vindo da família Bugatti, aprendeu que nem sempre será o melhor por isso, mas mesmo assim, lá no fundo, sente que deveria estar acima dos demais.\r\nRealista, humilde, mas um pouco egocêntrico.",
       "notes": "As vezes o seu tamanho atrapalha o seu desempenho, mas quando a pista não é um problema, com certeza é um dos mais rápidos.",
       "teamId": null
     },
