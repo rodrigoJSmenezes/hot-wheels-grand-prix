@@ -8,6 +8,8 @@ import {
   buildListingRequest,
   buildListingSystemPrompt,
   buildMarketSystemPrompt,
+  buildNewsRequest,
+  buildNewsSystemPrompt,
   buildProposalRequest,
   buildResponseRequest,
   buildSystemPrompt,
@@ -15,11 +17,20 @@ import {
   type AgentIdentity,
   type BidContext,
   type ListingContext,
+  type NewsContext,
   type ProposalContext,
   type ResponseContext,
   type VoteContext,
 } from "./template";
-import type { AgentBackend, BidDecision, ListingDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
+import type {
+  AgentBackend,
+  BidDecision,
+  ListingDecision,
+  NewsDecision,
+  ProposalDecision,
+  ResponseDecision,
+  VoteDecision,
+} from "./types";
 
 export interface ToolSpec {
   name: string;
@@ -145,7 +156,26 @@ const LISTINGS: ToolSpec = {
   format: `Responda somente com o JSON: {"anuncios": [{"carrinho": número, "preco_inicial": inteiro, "justificativa": "texto"}]}. Lista vazia se não quiser anunciar nada.`,
 };
 
-const intOrNull = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+const NEWS: ToolSpec = {
+  name: "registrar_leitura",
+  description: "Registra a leitura de uma notícia do Mural: avaliação, Contexto de Notícias atualizado e comentário opcional. Chame uma única vez.",
+  schema: {
+    type: "object",
+    properties: {
+      avaliacao: { type: "string", description: "Sua avaliação da notícia e das análises, em 2 a 5 frases. Fica só com a sua escuderia." },
+      contexto: {
+        type: "string",
+        description: "Contexto de Notícias completo e atualizado (substitui o atual), com o que importa para comprar e vender carrinhos.",
+      },
+      comentario: { ...nullable("string"), description: "Comentário público no Mural, lido pelas rivais. Nulo para não comentar." },
+    },
+    required: ["avaliacao", "contexto", "comentario"],
+    additionalProperties: false,
+  },
+  format: `Responda somente com o JSON: {"avaliacao": "texto", "contexto": "texto completo do Contexto de Notícias", "comentario": "texto" ou null}.`,
+};
+
+const intOrNull =(v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
 
 export abstract class LlmAgentBackend implements AgentBackend {
   abstract readonly label: string;
@@ -189,6 +219,16 @@ export abstract class LlmAgentBackend implements AgentBackend {
         askPrice: typeof a.preco_inicial === "number" ? a.preco_inicial : NaN,
         reasoning: String(a.justificativa ?? ""),
       }));
+  }
+
+  async readNews(identity: AgentIdentity, ctx: NewsContext): Promise<NewsDecision> {
+    const out = await this.ask(buildNewsSystemPrompt(identity), buildNewsRequest(ctx), NEWS);
+    const comment = typeof out.comentario === "string" ? out.comentario.trim() : "";
+    return {
+      evaluation: String(out.avaliacao ?? "").trim(),
+      context: String(out.contexto ?? "").trim(),
+      comment: comment || null,
+    };
   }
 
   async respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]> {

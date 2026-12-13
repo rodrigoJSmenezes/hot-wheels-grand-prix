@@ -1,5 +1,15 @@
 import type { ProposalKind } from "@/domain/transfers";
-import type { AgentIdentity, BidContext, ListingContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+import type { AgentIdentity, BidContext, ListingContext, NewsContext, ProposalContext, ResponseContext, VoteContext } from "./template";
+
+/** Leitura de uma notícia do Mural pelo agente. */
+export interface NewsDecision {
+  /** Avaliação da notícia e das análises (interna). */
+  evaluation: string;
+  /** Contexto de Notícias completo, que substitui o anterior. */
+  context: string;
+  /** Comentário público no Mural; nulo = não comenta. */
+  comment: string | null;
+}
 
 export interface BidDecision {
   /** Valor ofertado em CR; nulo = abstenção. */
@@ -44,4 +54,6 @@ export interface AgentBackend {
   respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]>;
   /** Na virada de temporada: quais carrinhos a escuderia põe no leilão, e por quanto. */
   list(identity: AgentIdentity, ctx: ListingContext): Promise<ListingDecision[]>;
+  /** Lê e avalia uma notícia divulgada no Mural, atualiza o Contexto de Notícias e talvez comente. */
+  readNews(identity: AgentIdentity, ctx: NewsContext): Promise<NewsDecision>;
 }

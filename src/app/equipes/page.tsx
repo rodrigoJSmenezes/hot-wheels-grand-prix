@@ -3,6 +3,7 @@ import { DEFAULT_PERSONALITY } from "@/agents/template";
 import {
   createTeamAction,
   runAgentListingsAction,
+  updateNewsContextAction,
   updateTeamAgentAction,
 } from "@/app/actions";
 import { Flash } from "@/components/Flash";
@@ -82,6 +83,22 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
                   />
                 </label>
                 <button type="submit">Salvar agente</button>
+              </form>
+            </details>
+            <details>
+              <summary>Contexto de Notícias{team.newsContext ? "" : " (vazio)"}</summary>
+              <p className="muted" style={{ margin: "8px 0" }}>
+                O que o agente entendeu das notícias e análises do <Link href="/noticias">Mural</Link>. Ele reescreve
+                este texto a cada notícia lida e o consulta no leilão, no mercado e nos anúncios.
+              </p>
+              <form action={updateNewsContextAction.bind(null, team.id)} className="stack">
+                <textarea
+                  name="newsContext"
+                  rows={8}
+                  defaultValue={team.newsContext ?? ""}
+                  placeholder="Vazio: o agente ainda não leu nenhuma notícia."
+                />
+                <button type="submit" className="secondary">Salvar contexto</button>
               </form>
             </details>
             {team.cars.length === 0 ? (

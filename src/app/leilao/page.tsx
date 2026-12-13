@@ -40,7 +40,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
         Todo agente de escuderia usa este prompt. Só mudam o nome da escuderia, o nome do agente e a personalidade,
         editáveis em <Link href="/equipes">Equipes</Link>. Motor atual: {backend.label}.
       </p>
-      <pre className="prompt">{buildSystemPrompt({ teamName: "{escuderia}", agentName: "{agente}", personality: null })}</pre>
+      <pre className="prompt">{buildSystemPrompt({ teamName: "{escuderia}", agentName: "{agente}", personality: null, newsContext: "{Contexto de Notícias da escuderia}" })}</pre>
     </details>
   );
 

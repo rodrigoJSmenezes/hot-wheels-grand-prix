@@ -21,6 +21,10 @@ export interface AgentIdentity {
   teamName: string;
   agentName: string | null;
   personality: string | null;
+  /** Contexto de Notícias da escuderia: o que o agente já entendeu das notícias do Mural. */
+  newsContext?: string | null;
+  /** Comentários recentes das rivais no Mural de Notícias (podem ser blefe). */
+  rivalComments?: string[];
 }
 
 export interface CarSheet {
@@ -87,6 +91,30 @@ CONTEXTO DO CAMPEONATO
 - Há janela de transferências a cada 3 GPs. O caixa gasto agora faz falta depois.
 `.trim();
 
+/**
+ * Contexto de Notícias e comentários das rivais. Entra em toda decisão (leilão, desempate,
+ * mercado e anúncios), para o agente pesar as notícias nas compras e vendas.
+ */
+function newsSection(identity: AgentIdentity): string {
+  const context = identity.newsContext?.trim();
+  const comments = identity.rivalComments ?? [];
+  if (!context && comments.length === 0) return "";
+  const lines = ["", "CONTEXTO DE NOTÍCIAS DA SUA ESCUDERIA"];
+  lines.push(context || "Você ainda não registrou nada sobre as notícias do Mural.");
+  lines.push(
+    "Este é o seu entendimento das notícias e das análises de especialistas divulgadas no Mural de Notícias. Consulte-o sempre e pondere esse conteúdo nas decisões de compra e venda: valorize os carrinhos que as notícias favorecem e desconfie dos que elas prejudicam, sempre filtrado pela sua personalidade.",
+  );
+  if (comments.length) {
+    lines.push(
+      "",
+      "COMENTÁRIOS RECENTES DAS RIVAIS NO MURAL",
+      ...comments.map((c) => `- ${c}`),
+      "Comentários são públicos e podem ser estratégia para confundir: uma rival pode dizer o contrário do que pensa. Use-os só como indício.",
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 /** Prompt de sistema: o template genérico preenchido com a identidade da escuderia. */
 export function buildSystemPrompt(identity: AgentIdentity): string {
   const agent = identity.agentName ? `Você é ${identity.agentName}, o agente` : "Você é o agente";
@@ -98,7 +126,7 @@ ${identity.personality?.trim() || DEFAULT_PERSONALITY}
 Sua personalidade é o principal critério para decidir se participa de um lote e quanto oferta: ela define o quanto você arrisca, que tipo de carrinho combina com a escuderia e como pesa preço, eficiência, idade, histórico e a personalidade de cada carrinho. Seja coerente com ela de um lote para o outro.
 
 ${AUCTION_RULES}
-
+${newsSection(identity)}
 COMO RESPONDER
 - Sempre responda chamando a ferramenta indicada no pedido, uma única vez.
 - O app confere o lance. Um lance que quebre as regras é recusado e você terá de refazer.
@@ -337,6 +365,75 @@ export function buildListingRequest(ctx: ListingContext): string {
   sections.push(
     "",
     "Decida quais carrinhos seus vão ao leilão, e por qual preço inicial, de acordo com a sua personalidade e os interesses da escuderia. Lista vazia = nenhum. Identifique os carrinhos pelo número (#) e registre com a ferramenta registrar_anuncios.",
+  );
+  return sections.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Mural de Notícias
+// ---------------------------------------------------------------------------
+
+/** Tamanho máximo do Contexto de Notícias: o agente reescreve e resume em vez de só acumular. */
+export const NEWS_CONTEXT_MAX = 3000;
+
+export const NEWS_RULES = `
+REGRAS DO MURAL DE NOTÍCIAS (valem para todas as escuderias)
+1. O organizador divulga notícias no Mural de Notícias. Cada notícia pode trazer análises de especialistas em corrida.
+2. Toda escuderia é obrigada a ler e avaliar cada notícia divulgada e todas as análises dela.
+3. Depois de ler, a escuderia atualiza o seu Contexto de Notícias: um texto só dela, que ela consulta no leilão, no mercado e nos anúncios para decidir o que comprar e vender. O contexto é reescrito a cada leitura: junte o que já sabia com a notícia nova, resuma, corrija o que ficou velho e guarde o que importa para os carrinhos (quem ganha e quem perde valor, riscos, oportunidades). No máximo ${NEWS_CONTEXT_MAX} caracteres.
+4. Comentar a notícia no Mural é opcional. O comentário é público e as rivais o leem. Ele pode ser sincero ou uma estratégia para confundir as rivais sobre a sua opinião real. Sua avaliação e o seu Contexto de Notícias ficam só com a sua escuderia.
+`.trim();
+
+export interface NewsItem {
+  title: string;
+  body: string;
+  publishedAt: string | null;
+  analyses: { expert: string; body: string }[];
+}
+
+export interface NewsContext {
+  news: NewsItem;
+  me: { cash: number; squad: CarSheet[] };
+  /** Contexto de Notícias atual da escuderia, antes desta leitura. */
+  currentContext: string | null;
+  /** Comentários já feitos nesta notícia, por escuderia. */
+  comments: { teamName: string; body: string }[];
+  /** A escuderia já tinha lido esta notícia (agora há análise nova). */
+  reread: boolean;
+}
+
+export function buildNewsSystemPrompt(identity: AgentIdentity): string {
+  // O Contexto de Notícias vai no pedido, não no prompt de sistema, para não aparecer duas vezes.
+  return `${buildSystemPrompt({ ...identity, newsContext: null })}
+
+${NEWS_RULES}`;
+}
+
+export function buildNewsRequest(ctx: NewsContext): string {
+  const { news } = ctx;
+  const sections = [
+    `NOTÍCIA DO MURAL${news.publishedAt ? ` (divulgada em ${news.publishedAt})` : ""}`,
+    news.title,
+    news.body.trim(),
+    "",
+    "ANÁLISES DE ESPECIALISTAS",
+    news.analyses.length
+      ? news.analyses.map((a) => `- ${a.expert}: ${a.body.replace(/\s+/g, " ").trim()}`).join("\n")
+      : "Nenhuma análise até agora.",
+    "",
+    "COMENTÁRIOS NO MURAL SOBRE ESTA NOTÍCIA",
+    ctx.comments.length ? ctx.comments.map((c) => `- ${c.teamName}: ${c.body}`).join("\n") : "Nenhum ainda.",
+    "",
+    "SUA ESCUDERIA",
+    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length ? ctx.me.squad.map(carLine).join("; ") : "nenhum carrinho"}.`,
+    "",
+    "SEU CONTEXTO DE NOTÍCIAS ATUAL",
+    ctx.currentContext?.trim() || "Vazio: esta é a primeira notícia que você registra.",
+  ];
+  if (ctx.reread) sections.push("", "Você já tinha lido esta notícia; ela recebeu análise nova. Reavalie com tudo o que há agora.");
+  sections.push(
+    "",
+    "Leia e avalie a notícia e todas as análises, de acordo com a sua personalidade. Depois registre com a ferramenta registrar_leitura: a sua avaliação, o Contexto de Notícias atualizado (o texto completo, que substitui o atual) e, se quiser, um comentário público para o Mural.",
   );
   return sections.join("\n");
 }
