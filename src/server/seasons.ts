@@ -18,6 +18,7 @@ import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
 import { getActiveSeason } from "./gps";
+import { loadIdentities } from "./news";
 import { constructorsStandings } from "./standings";
 
 export async function concludedGpsInActiveSeason() {
@@ -129,6 +130,7 @@ const LISTING_ATTEMPTS = 2;
  * qual preço inicial. Rodar de novo substitui os anúncios anteriores. Devolve quantos carrinhos entraram.
  */
 export async function runAgentListings(backend: AgentBackend = agentBackend()) {
+  const identityOf = await loadIdentities();
   if (!(await agentListingsOpen())) {
     throw new Error("Os agentes só decidem os anúncios no reinício da temporada (a partir da segunda), antes do 1º GP e do leilão.");
   }
@@ -159,7 +161,7 @@ export async function runAgentListings(backend: AgentBackend = agentBackend()) {
         let decisions: ListingDecision[];
         try {
           decisions = await backend.list(
-            { teamName: team.name, agentName: team.agentName, personality: team.agentPersonality },
+            identityOf(team),
             { ...ctx, previousErrors: errors.length ? errors : undefined },
           );
         } catch (error) {

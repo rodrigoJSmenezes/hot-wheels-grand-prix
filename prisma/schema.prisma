@@ -27,9 +27,14 @@ model Team {
   agentName    String?
   /// Personalidade do agente que gere a escuderia (parâmetro do template genérico).
   agentPersonality String?
+  /// Contexto de Notícias: o que o agente entendeu das notícias e análises do Mural. Ele reescreve
+  /// este texto a cada notícia lida e o consulta no leilão, no mercado e nos anúncios.
+  newsContext  String?
   cars         Car[]
   transactions Transaction[]
   teamResults  GpTeamResult[]
+  newsReadings NewsReading[]
+  newsComments NewsComment[]
 }
 
 /// Carrinho Hot Wheels físico, tratado como indivíduo.
@@ -287,4 +292,54 @@ model TransferProposal {
   notes             String?
   createdAt         DateTime       @default(now())
   decidedAt         DateTime?
+}
+
+/// Notícia do Mural de Notícias. Só o organizador cadastra; fica em RASCUNHO até ser divulgada.
+model News {
+  id          Int            @id @default(autoincrement())
+  title       String
+  body        String
+  status      String         @default("RASCUNHO") // RASCUNHO | PUBLICADA
+  createdAt   DateTime       @default(now())
+  publishedAt DateTime?
+  analyses    NewsAnalysis[]
+  readings    NewsReading[]
+  comments    NewsComment[]
+}
+
+/// Análise de um especialista em corrida sobre a notícia. Compõe a notícia no Mural.
+model NewsAnalysis {
+  id        Int      @id @default(autoincrement())
+  newsId    Int
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  expert    String
+  body      String
+  createdAt DateTime @default(now())
+}
+
+/// Leitura obrigatória de uma notícia divulgada, feita pelo agente de uma escuderia.
+model NewsReading {
+  id           Int      @id @default(autoincrement())
+  newsId       Int
+  news         News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  teamId       Int
+  team         Team     @relation(fields: [teamId], references: [id])
+  /// Avaliação do agente (interna, não aparece para as rivais).
+  evaluation   String
+  /// Quantas análises a notícia tinha na leitura: análise nova pede nova leitura.
+  analysesRead Int      @default(0)
+  readAt       DateTime @default(now())
+
+  @@unique([newsId, teamId])
+}
+
+/// Comentário público de uma escuderia no Mural. Opcional, lido pelas rivais, e pode ser blefe.
+model NewsComment {
+  id        Int      @id @default(autoincrement())
+  newsId    Int
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  teamId    Int
+  team      Team     @relation(fields: [teamId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
 }

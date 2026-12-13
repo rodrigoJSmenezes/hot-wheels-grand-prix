@@ -3,7 +3,7 @@
  * respostas dos agentes. A operação se conclui quando a outra escuderia aceita.
  */
 import { agentBackend, type AgentBackend } from "@/agents";
-import type { AgentIdentity, MarketCarSheet, ProposalContext } from "@/agents/template";
+import type { MarketCarSheet, ProposalContext } from "@/agents/template";
 import type { ProposalDecision } from "@/agents/types";
 import type { Prisma } from "@prisma/client";
 import {
@@ -21,15 +21,10 @@ import {
 import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
+import { loadIdentities } from "./news";
 
 /** Tentativas que o agente tem para corrigir propostas recusadas pelas regras. */
 const PROPOSAL_ATTEMPTS = 2;
-
-const identityOf = (team: { name: string; agentName: string | null; agentPersonality: string | null }): AgentIdentity => ({
-  teamName: team.name,
-  agentName: team.agentName,
-  personality: team.agentPersonality,
-});
 
 const valueOf = (car: { currentValue: number; initialPrice: number }) => (car.currentValue > 0 ? car.currentValue : car.initialPrice);
 
@@ -136,6 +131,7 @@ function fromDecision(d: ProposalDecision, proposerId: number, teamIdByName: Map
 
 /** Rodada de propostas: cada agente faz até 2 propostas, conferidas contra as regras. */
 export async function runProposals(windowId: number, backend: AgentBackend = agentBackend()) {
+  const identityOf = await loadIdentities();
   const window = await openWindowOrThrow(windowId, "PROPOSTAS");
   const { teams, marketTeams, marketCars } = await marketState();
   const { cars, sheet } = await loadCarSheets();
@@ -213,6 +209,7 @@ export async function runProposals(windowId: number, backend: AgentBackend = age
 
 /** Rodada de respostas: cada escuderia aceita ou recusa o que recebeu. */
 export async function runResponses(windowId: number, backend: AgentBackend = agentBackend()) {
+  const identityOf = await loadIdentities();
   const window = await openWindowOrThrow(windowId, "RESPOSTAS");
   const pending = await db.transferProposal.findMany({ where: { windowId, cycle: window.cycle, status: "PENDENTE" } });
   const { teams } = await marketState();

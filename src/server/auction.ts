@@ -21,6 +21,7 @@ import { MAX_SQUAD } from "@/domain/rules";
 import { AgentSetupError, isSetupError, isTimeout, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
+import { loadIdentities } from "./news";
 
 /** Tentativas que o agente tem para enviar um lance válido. */
 const BID_ATTEMPTS = 3;
@@ -65,10 +66,6 @@ export async function startAuction(name: string) {
       },
     });
   });
-}
-
-function identityOf(team: { name: string; agentName: string | null; agentPersonality: string | null }): AgentIdentity {
-  return { teamName: team.name, agentName: team.agentName, personality: team.agentPersonality };
 }
 
 /** Tudo o que os agentes precisam saber neste momento do leilão. */
@@ -163,6 +160,7 @@ async function collectBid(
 
 /** Abre o próximo lote: cada agente envia seu lance fechado, e o app apura. */
 export async function runNextLot(auctionId: number, backend: AgentBackend = agentBackend()) {
+  const identityOf = await loadIdentities();
   const auction = await db.auction.findUniqueOrThrow({ where: { id: auctionId } });
   if (auction.status !== "ABERTO") throw new Error("Este leilão já foi encerrado.");
   const pendingDecision = await db.auctionLot.findFirst({ where: { auctionId, status: { in: OPEN_LOT } } });

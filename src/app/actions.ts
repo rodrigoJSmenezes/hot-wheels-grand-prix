@@ -15,6 +15,16 @@ import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars"
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getActiveSeason, recordIndividualResult, recordTeamResult, runDraw } from "@/server/gps";
+import {
+  addAnalysis,
+  createNews,
+  deleteAnalysis,
+  deleteNews,
+  publishNews,
+  readingSummary,
+  runNewsReadings,
+  updateNews,
+} from "@/server/news";
 import { closeSeason, createTeam, runAgentListings } from "@/server/seasons";
 import {
   closeWindow,
@@ -447,4 +457,92 @@ export async function runAgentListingsAction() {
   }
   revalidatePath("/", "layout");
   back("/equipes", { ok: summary });
+}
+
+export async function updateNewsContextAction(id: number, form: FormData) {
+  try {
+    await db.team.update({ where: { id }, data: { newsContext: text(form, "newsContext") } });
+  } catch (error) {
+    back("/equipes", { erro: message(error) });
+  }
+  revalidatePath("/equipes");
+  back("/equipes", { ok: "Contexto de Notícias atualizado." });
+}
+
+// ---------------------------------------------------------------------------
+// Mural de Notícias (só o organizador cadastra)
+// ---------------------------------------------------------------------------
+
+export async function createNewsAction(form: FormData) {
+  try {
+    await createNews(text(form, "title"), text(form, "body"));
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/noticias");
+  back("/noticias", { ok: "Notícia salva como rascunho. Junte as análises de especialistas e divulgue quando quiser." });
+}
+
+export async function updateNewsAction(id: number, form: FormData) {
+  try {
+    await updateNews(id, text(form, "title"), text(form, "body"));
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/noticias");
+  back("/noticias", { ok: "Rascunho atualizado." });
+}
+
+export async function deleteNewsAction(id: number) {
+  try {
+    await deleteNews(id);
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/noticias");
+  back("/noticias", { ok: "Rascunho excluído." });
+}
+
+export async function addAnalysisAction(newsId: number, form: FormData) {
+  let summary: string;
+  try {
+    const results = await addAnalysis(newsId, text(form, "expert"), text(form, "body"));
+    summary = results ? `Análise publicada. ${readingSummary(results)}` : "Análise adicionada ao rascunho.";
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/noticias", { ok: summary });
+}
+
+export async function deleteAnalysisAction(id: number) {
+  try {
+    await deleteAnalysis(id);
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/noticias");
+  back("/noticias", { ok: "Análise removida." });
+}
+
+export async function publishNewsAction(id: number) {
+  let summary: string;
+  try {
+    summary = `Notícia divulgada no Mural. ${readingSummary(await publishNews(id))}`;
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/noticias", { ok: summary });
+}
+
+export async function rereadNewsAction(id: number) {
+  let summary: string;
+  try {
+    summary = readingSummary(await runNewsReadings(id));
+  } catch (error) {
+    back("/noticias", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/noticias", { ok: summary });
 }

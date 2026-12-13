@@ -5,8 +5,25 @@
 import { minimumBid } from "@/domain/auction";
 import { MIN_SQUAD } from "@/domain/rules";
 import { MAX_SQUAD } from "@/domain/rules";
-import type { AgentIdentity, BidContext, ListingContext, ProposalContext, ResponseContext, VoteContext } from "./template";
-import type { AgentBackend, BidDecision, ListingDecision, ProposalDecision, ResponseDecision, VoteDecision } from "./types";
+import {
+  NEWS_CONTEXT_MAX,
+  type AgentIdentity,
+  type BidContext,
+  type ListingContext,
+  type NewsContext,
+  type ProposalContext,
+  type ResponseContext,
+  type VoteContext,
+} from "./template";
+import type {
+  AgentBackend,
+  BidDecision,
+  ListingDecision,
+  NewsDecision,
+  ProposalDecision,
+  ResponseDecision,
+  VoteDecision,
+} from "./types";
 
 /** Número estável em [0, 1) a partir de um texto, para variar as decisões sem sorteio. */
 function stable(text: string): number {
@@ -62,6 +79,20 @@ export class SimulatedAgentBackend implements AgentBackend {
       return [{ kind: "COMPRA", counterpartyName: other.teamName, offeredCarId: null, requestedCarId: car.id, cash: price, reasoning: `Oferta de ${price} CR pelo ${car.name}.` }];
     }
     return [];
+  }
+
+  /** Anota o título no contexto (resumindo o mais antigo) e às vezes comenta. */
+  async readNews(identity: AgentIdentity, ctx: NewsContext): Promise<NewsDecision> {
+    const { news } = ctx;
+    const line = `- ${news.title}${news.analyses.length ? ` (${news.analyses.length} análise(s))` : ""}`;
+    const previous = (ctx.currentContext ?? "").split("\n").filter((l) => l.trim() && !l.startsWith(`- ${news.title}`));
+    const context = [...previous, line].join("\n").slice(-NEWS_CONTEXT_MAX);
+    const roll = stable(`${identity.teamName}|${news.title}`);
+    return {
+      evaluation: `Leu "${news.title}" e ${news.analyses.length} análise(s) de especialistas.`,
+      context,
+      comment: roll > 0.6 ? (roll > 0.8 ? "Notícia sem importância para nós." : "Isso muda tudo no mercado.") : null,
+    };
   }
 
   /** Aceita quando recebe ao menos o valor do carrinho que entrega. */
