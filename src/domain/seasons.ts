@@ -102,3 +102,28 @@ export function constructorsPrizes(standings: { teamId: number; rank: number; po
 export function agentListingsAllowed(c: { seasonsSoFar: number; concludedGpsInActiveSeason: number; auctionOpen: boolean }): boolean {
   return c.seasonsSoFar > 1 && !seasonInProgress(c.concludedGpsInActiveSeason) && !c.auctionOpen;
 }
+
+export type TeamCreationPlan = { kind: "CRIAR" } | { kind: "REATIVAR"; teamId: number } | { kind: "ERRO"; reason: string };
+
+/** Normaliza o nome para comparar escuderias sem diferenciar maiúsculas, acentos e espaços. */
+export function teamNameKey(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Cadastro de escuderia: um nome novo cria a equipe; o nome de uma equipe histórica (ex.: Ferrari)
+ * reativa esse registro, para que o histórico dos carrinhos continue ligado a ela; o nome de uma
+ * equipe que já disputa ou aguarda a temporada é recusado.
+ */
+export function teamCreationPlan(name: string, existing: { id: number; name: string; status: string }[]): TeamCreationPlan {
+  const same = existing.find((t) => teamNameKey(t.name) === teamNameKey(name));
+  if (!same) return { kind: "CRIAR" };
+  if (same.status === "HISTORICA") return { kind: "REATIVAR", teamId: same.id };
+  return {
+    kind: "ERRO",
+    reason:
+      same.status === "AGUARDANDO"
+        ? `Já existe a escuderia ${same.name}, aguardando a estreia na próxima temporada.`
+        : `Já existe a escuderia ${same.name}, ativa nesta temporada.`,
+  };
+}

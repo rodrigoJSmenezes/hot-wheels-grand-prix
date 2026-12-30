@@ -13,6 +13,8 @@ import {
   newTeamStatus,
   seasonTurnover,
   STARTING_CASH,
+  teamCreationPlan,
+  teamNameKey,
 } from "@/domain/seasons";
 import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
@@ -26,42 +28,75 @@ export async function concludedGpsInActiveSeason() {
   return db.gp.count({ where: { seasonId: season.id, status: "CONCLUIDO" } });
 }
 
+/** Carro de F1 da escuderia. Personalidade e observações são preenchidas depois, na tela do carrinho. */
+export interface NewF1Car {
+  name: string;
+}
+
 export interface NewTeamInput {
   name: string;
   themeDriver: string | null;
   agentName: string | null;
   agentPersonality: string | null;
-  /** Nome do carro de F1 da escuderia. Vazio = sem carro de F1 por enquanto. */
-  f1CarName: string | null;
+  /** Carros de F1 da escuderia (pode ter mais de um, como a Ferrari). Vazio = nenhum por enquanto. */
+  f1Cars: NewF1Car[];
 }
 
 /**
  * Cria a escuderia com 1.000 CR. Com a temporada em andamento, ela fica aguardando a próxima
- * e não entra em GPs, leilões nem janelas de transferência até lá.
+ * e não entra em GPs, leilões nem janelas de transferência até lá. Se o nome for o de uma equipe
+ * histórica (ex.: Ferrari), reativa esse registro em vez de criar outro, e o histórico dos
+ * carrinhos continua ligado a ela.
  */
 export async function createTeam(input: NewTeamInput) {
   const status = newTeamStatus(await concludedGpsInActiveSeason());
+  const plan = teamCreationPlan(input.name, await db.team.findMany({ select: { id: true, name: true, status: true } }));
+  if (plan.kind === "ERRO") throw new Error(plan.reason);
+  const names = input.f1Cars.map((c) => teamNameKey(c.name));
+  if (new Set(names).size !== names.length) throw new Error("Os carros de F1 precisam ter nomes diferentes.");
+
   return db.$transaction(async (tx) => {
-    const team = await tx.team.create({
-      data: {
-        name: input.name,
-        status,
-        themeDriver: input.themeDriver,
-        agentName: input.agentName,
-        agentPersonality: input.agentPersonality,
-        cash: STARTING_CASH,
-      },
-    });
-    await tx.transaction.create({
-      data: { teamId: team.id, type: "AJUSTE", amount: STARTING_CASH, description: "Orçamento inicial da nova escuderia" },
-    });
-    if (input.f1CarName) {
-      const car = await tx.car.create({ data: { name: input.f1CarName, kind: "F1", teamId: team.id } });
-      await tx.carChange.create({
-        data: { carId: car.id, field: "cadastro", newValue: car.name, reason: `Carro de F1 da nova escuderia ${team.name}` },
+    const profile = {
+      status,
+      themeDriver: input.themeDriver,
+      agentName: input.agentName,
+      agentPersonality: input.agentPersonality,
+      cash: STARTING_CASH,
+    };
+    let team;
+    let cashBefore = 0;
+    if (plan.kind === "REATIVAR") {
+      const old = await tx.team.findUniqueOrThrow({ where: { id: plan.teamId } });
+      cashBefore = old.cash;
+      team = await tx.team.update({ where: { id: old.id }, data: profile });
+    } else {
+      team = await tx.team.create({ data: { name: input.name, ...profile } });
+    }
+    const delta = STARTING_CASH - cashBefore;
+    if (delta !== 0) {
+      await tx.transaction.create({
+        data: {
+          teamId: team.id,
+          type: "AJUSTE",
+          amount: delta,
+          description: plan.kind === "REATIVAR" ? "Orçamento inicial da volta da escuderia" : "Orçamento inicial da nova escuderia",
+        },
       });
     }
-    return team;
+    for (const f1 of input.f1Cars) {
+      const car = await tx.car.create({
+        data: { name: f1.name, kind: "F1", teamId: team.id },
+      });
+      await tx.carChange.create({
+        data: {
+          carId: car.id,
+          field: "cadastro",
+          newValue: car.name,
+          reason: `Carro de F1 da escuderia ${team.name}${plan.kind === "REATIVAR" ? " (volta da equipe)" : ""}`,
+        },
+      });
+    }
+    return { team, reactivated: plan.kind === "REATIVAR" };
   });
 }
 

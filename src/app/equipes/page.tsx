@@ -142,7 +142,8 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Nova escuderia</h2>
         <p className="muted">
-          Toda nova escuderia começa com {STARTING_CASH} CR.{" "}
+          Toda nova escuderia começa com {STARTING_CASH} CR. Para trazer de volta uma equipe histórica (como a Ferrari),
+          cadastre-a com o mesmo nome: o app reativa a equipe e mantém o histórico dos carrinhos.{" "}
           {inProgress
             ? `A ${season.name} já está em andamento, então a escuderia criada agora só estreia na próxima temporada.`
             : `Nenhum GP da ${season.name} foi concluído, então a escuderia criada agora já disputa esta temporada.`}
@@ -156,10 +157,15 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
             Piloto temático
             <input name="themeDriver" />
           </label>
-          <label>
-            Carro de F1 (nome)
-            <input name="f1CarName" placeholder="Vazio = sem carro de F1 por enquanto" />
-          </label>
+          {[1, 2].map((n) => (
+            <fieldset key={n} className="stack">
+              <legend>{n === 1 ? "Carro de F1" : "Segundo carro de F1 (opcional)"}</legend>
+              <label>
+                Nome
+                <input name={`f1CarName${n}`} placeholder={n === 1 ? "Vazio = sem carro de F1 por enquanto" : "Vazio = só um carro de F1"} />
+              </label>
+            </fieldset>
+          ))}
           <label>
             Nome do agente
             <input name="agentName" />

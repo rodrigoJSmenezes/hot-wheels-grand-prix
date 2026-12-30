@@ -4,6 +4,7 @@ import {
   constructorsPrizes,
   listingErrors,
   newTeamStatus,
+  teamCreationPlan,
   seasonInProgress,
   seasonTurnover,
   STARTING_CASH,
@@ -121,5 +122,30 @@ describe("anúncios decididos pelos agentes", () => {
     expect(agentListingsAllowed({ ...base, seasonsSoFar: 1 })).toBe(false);
     expect(agentListingsAllowed({ ...base, concludedGpsInActiveSeason: 1 })).toBe(false);
     expect(agentListingsAllowed({ ...base, auctionOpen: true })).toBe(false);
+  });
+});
+
+describe("cadastro de escuderia com nome existente", () => {
+  const existing = [
+    { id: 1, name: "Mercedes", status: "ATIVA" },
+    { id: 7, name: "Ferrari", status: "HISTORICA" },
+    { id: 9, name: "Aston", status: "AGUARDANDO" },
+  ];
+
+  it("cria quando o nome é novo", () => {
+    expect(teamCreationPlan("Sauber", existing)).toEqual({ kind: "CRIAR" });
+  });
+
+  it("reativa a equipe histórica, sem diferenciar maiúsculas, acentos e espaços", () => {
+    expect(teamCreationPlan("Ferrari", existing)).toEqual({ kind: "REATIVAR", teamId: 7 });
+    expect(teamCreationPlan("  ferrári ", existing)).toEqual({ kind: "REATIVAR", teamId: 7 });
+  });
+
+  it("recusa, explicando, o nome de uma equipe ativa ou aguardando", () => {
+    const active = teamCreationPlan("MERCEDES", existing);
+    expect(active.kind).toBe("ERRO");
+    expect(active.kind === "ERRO" && active.reason).toContain("ativa nesta temporada");
+    const waiting = teamCreationPlan("Aston", existing);
+    expect(waiting.kind === "ERRO" && waiting.reason).toContain("aguardando");
   });
 });
