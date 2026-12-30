@@ -29,7 +29,12 @@ export async function individualParticipants(gpId: number) {
       orderBy: { name: "asc" },
     });
   }
-  return db.car.findMany({ where: { status: "DISPONIVEL" }, include: { team: true }, orderBy: { name: "asc" } });
+  // Carrinhos de equipe que só estreia na próxima temporada não disputam esta.
+  return db.car.findMany({
+    where: { status: "DISPONIVEL", OR: [{ teamId: null }, { team: { status: "ATIVA" } }] },
+    include: { team: true },
+    orderBy: { name: "asc" },
+  });
 }
 
 /** Sorteia os carrinhos sem equipe entre as equipes ativas, para um GP por equipe. */

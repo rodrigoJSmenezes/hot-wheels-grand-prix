@@ -49,7 +49,10 @@ function int(form: FormData, key: string, fallback: number | null = null): numbe
 
 function message(error: unknown) {
   if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-    return "Já existe um registro com esse nome. Para carrinhos repetidos, informe uma cor diferente.";
+    const target = "meta" in error ? JSON.stringify((error as { meta?: unknown }).meta ?? "") : "";
+    if (target.includes("color")) return "Já existe um carrinho com esse nome e essa cor. Para carrinhos repetidos, informe uma cor diferente.";
+    if (/Team|team/.test(target)) return "Já existe uma escuderia com esse nome.";
+    return "Já existe um registro com esse nome.";
   }
   return error instanceof Error ? error.message : "Erro inesperado.";
 }
@@ -396,26 +399,32 @@ export async function closeWindowAction(windowId: number) {
 
 export async function createTeamAction(form: FormData) {
   let status: string;
+  let reactivated: boolean;
+  let teamName: string;
   try {
     const name = text(form, "name");
     if (!name) throw new Error("O nome da escuderia é obrigatório.");
-    const team = await createTeam({
+    const f1Cars = [1, 2]
+      .map((n) => text(form, `f1CarName${n}`))
+      .filter((name): name is string => name !== null)
+      .map((name) => ({ name }));
+    const result = await createTeam({
       name,
       themeDriver: text(form, "themeDriver"),
       agentName: text(form, "agentName"),
       agentPersonality: text(form, "agentPersonality"),
-      f1CarName: text(form, "f1CarName"),
+      f1Cars,
     });
-    status = team.status;
+    status = result.team.status;
+    reactivated = result.reactivated;
+    teamName = result.team.name;
   } catch (error) {
     back("/equipes", { erro: message(error) });
   }
   revalidatePath("/", "layout");
+  const what = reactivated ? `A ${teamName} está de volta, com 1.000 CR e o histórico dos carrinhos mantido.` : `${teamName} criada com 1.000 CR.`;
   back("/equipes", {
-    ok:
-      status === "ATIVA"
-        ? "Escuderia criada com 1.000 CR. Ela já disputa esta temporada."
-        : "Escuderia criada com 1.000 CR. Como a temporada está em andamento, ela estreia na próxima.",
+    ok: status === "ATIVA" ? `${what} Ela já disputa esta temporada.` : `${what} Como a temporada está em andamento, ela estreia na próxima.`,
   });
 }
 
