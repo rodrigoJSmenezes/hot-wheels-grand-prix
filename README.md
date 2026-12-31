@@ -23,6 +23,11 @@ O briefing completo (regras, entidades, telas e pontos em aberto) está no docum
     são sorteados entre as equipes e pontuam, mas não geram CR.
 - **Investimento e manutenção:** 50 CR, o carrinho fica fora dos 2 GPs seguintes e volta com +10 de
   Eficiência. A equipe precisa manter 4 carrinhos disponíveis.
+- **Wildcard:** um único carrinho sem equipe por temporada, sorteado em segredo ao fim do primeiro leilão (ou
+  escolhido na tela **Realizador**). Na primeira manutenção de uma escuderia na temporada, ele vai junto, de
+  graça, e passa a aparecer como "Wildcard" nas telas. Ele acumula os CR que ganha e, com 50 CR, o Realizador
+  pode mandá-lo de novo. A manutenção dele dura até o Realizador encerrar. Até o fim da temporada, não vai a
+  leilão nem entra numa escuderia.
 - **Classificação individual e de construtores**, caixa e transações das equipes.
 - **Carga inicial** a partir de `prisma/seed-data.json`: os 33 carrinhos com atributos e Personalidade,
   as 6 equipes com 1.000 CR, a Ferrari histórica, o histórico da temporada anterior, as modalidades, os
@@ -84,6 +89,7 @@ npm run dev     # abre em http://localhost:3000
 | `src/domain/rules.ts` | Motor de regras puro (pontos, prêmios, sorteio, manutenção), com testes |
 | `src/domain/auction.ts` | Regras puras do leilão (lances, obrigações, apuração, desempate), com testes |
 | `src/domain/transfers.ts` | Regras puras da janela de transferências, com testes |
+| `src/domain/wildcard.ts` | Regras puras do Wildcard, com testes |
 | `src/agents/` | Template genérico do agente, motor Claude e motor simulado |
 | `src/server/` | Acesso ao banco e casos de uso (carrinhos, GPs, classificações) |
 | `src/app/` | Telas (Next.js App Router) e ações de formulário |

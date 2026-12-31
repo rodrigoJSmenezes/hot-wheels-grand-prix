@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
+import { teamLabel } from "@/domain/wildcard";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
+import { revealedWildcardCarId } from "@/server/wildcard";
 
 export const dynamic = "force-dynamic";
 
 export default async function CarsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const params = await searchParams;
+  const wildcardId = await revealedWildcardCarId();
   const cars = await db.car.findMany({ include: { team: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] });
   return (
     <>
@@ -29,10 +32,10 @@ export default async function CarsPage({ searchParams }: { searchParams: Promise
               <tr key={car.id}>
                 <td><Link href={`/carrinhos/${car.id}`}>{carLabel(car)}</Link></td>
                 <td>{car.kind === "F1" ? <span className="badge f1">F1</span> : "Mercado"}</td>
-                <td className="muted">{car.team?.name ?? "Sem equipe"}</td>
+                <td className="muted">{teamLabel(car, wildcardId)}</td>
                 <td>
                   {car.status === "MANUTENCAO" ? (
-                    <span className="badge maint">Manutenção ({car.maintenanceGpsRemaining} GP)</span>
+                    <span className="badge maint">Manutenção{car.maintenanceGpsRemaining > 0 && ` (${car.maintenanceGpsRemaining} GP)`}</span>
                   ) : (
                     "Disponível"
                   )}

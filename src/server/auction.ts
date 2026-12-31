@@ -21,6 +21,7 @@ import { MAX_SQUAD } from "@/domain/rules";
 import { AgentSetupError, isSetupError, isTimeout, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
 import { db } from "./db";
+import { activeWildcard, drawWildcardAfterAuction } from "./wildcard";
 import { loadIdentities } from "./news";
 
 /** Tentativas que o agente tem para enviar um lance válido. */
@@ -33,8 +34,10 @@ export async function getOpenAuction() {
 
 /** Carrinhos que entram no próximo leilão: os de mercado sem equipe e os que as escuderias anunciaram. */
 export async function carsForNextAuction() {
+  // O Wildcard não pode ser comprado até o fim da temporada.
+  const wildcard = await activeWildcard();
   const cars = await db.car.findMany({
-    where: { kind: "MERCADO", OR: [{ teamId: null }, { auctionAskPrice: { not: null }, team: { status: "ATIVA" } }] },
+    where: { NOT: wildcard ? { id: wildcard.carId } : undefined, kind: "MERCADO", OR: [{ teamId: null }, { auctionAskPrice: { not: null }, team: { status: "ATIVA" } }] },
     include: { team: true },
   });
   return auctionOrder(
@@ -340,8 +343,12 @@ export async function reauctionUnsold(auctionId: number) {
   return ordered.length;
 }
 
+/** Encerra o leilão. No primeiro da temporada, sorteia o Wildcard entre os que ficaram sem equipe. */
 export async function closeAuction(auctionId: number) {
   const open = await db.auctionLot.count({ where: { auctionId, status: { in: ["PENDENTE", ...OPEN_LOT] } } });
   if (open > 0) throw new Error("Ainda há lotes pendentes ou aguardando decisão.");
-  await db.auction.update({ where: { id: auctionId }, data: { status: "ENCERRADO", closedAt: new Date() } });
+  return db.$transaction(async (tx) => {
+    await tx.auction.update({ where: { id: auctionId }, data: { status: "ENCERRADO", closedAt: new Date() } });
+    return { wildcardDrawn: await drawWildcardAfterAuction(tx, auctionId) };
+  });
 }

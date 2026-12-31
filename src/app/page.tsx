@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { teamLabel } from "@/domain/wildcard";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { getActiveSeason } from "@/server/gps";
 import { constructorsStandings, individualStandings } from "@/server/standings";
+import { revealedWildcardCarId } from "@/server/wildcard";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const season = await getActiveSeason();
+  const wildcardId = await revealedWildcardCarId();
   const [cars, teams, nextGps] = await Promise.all([
     individualStandings(season.id),
     constructorsStandings(season.id),
@@ -74,7 +77,7 @@ export default async function Home() {
               <tr key={row.id}>
                 <td>{row.rank}</td>
                 <td><Link href={`/carrinhos/${row.id}`}>{carLabel(row.car)}</Link></td>
-                <td className="muted">{row.car.team?.name ?? "Sem equipe"}</td>
+                <td className="muted">{teamLabel(row.car, wildcardId)}</td>
                 <td className="num">{row.points}</td>
                 <td className="num">{row.wins}</td>
                 <td className="num">{row.podiums}</td>

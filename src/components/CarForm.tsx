@@ -5,11 +5,13 @@ interface Props {
   teams: Team[];
   car?: Car;
   submitLabel: string;
+  /** Nome da opção sem escuderia ("Wildcard", quando já revelado). */
+  unownedLabel?: string;
 }
 
 const date = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 
-export function CarForm({ action, teams, car, submitLabel }: Props) {
+export function CarForm({ action, teams, car, submitLabel, unownedLabel = "Sem equipe" }: Props) {
   return (
     <form action={action} className="stack">
       <label>
@@ -31,7 +33,7 @@ export function CarForm({ action, teams, car, submitLabel }: Props) {
         <label>
           Equipe atual
           <select name="teamId" defaultValue={car?.teamId ?? ""}>
-            <option value="">Sem equipe</option>
+            <option value="">{unownedLabel}</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}

@@ -4,10 +4,12 @@ import { investAction, updateCarAction } from "@/app/actions";
 import { CarForm } from "@/components/CarForm";
 import { Flash } from "@/components/Flash";
 import { INVESTMENT_COST } from "@/domain/rules";
+import { teamLabel } from "@/domain/wildcard";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { getActiveSeason } from "@/server/gps";
 import { individualStandings } from "@/server/standings";
+import { revealedWildcardCarId } from "@/server/wildcard";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,7 @@ export default async function CarPage({
     },
   });
   if (!car) notFound();
+  const label = teamLabel(car, await revealedWildcardCarId());
   const [teams, season] = await Promise.all([
     db.team.findMany({ orderBy: { name: "asc" } }),
     getActiveSeason(),
@@ -60,9 +63,9 @@ export default async function CarPage({
       <Flash {...flash} />
       <div className="row" style={{ marginBottom: 16 }}>
         {car.kind === "F1" && <span className="badge f1">F1</span>}
-        <span className="badge">{car.team?.name ?? "Sem equipe"}</span>
+        <span className="badge">{label}</span>
         {car.status === "MANUTENCAO" ? (
-          <span className="badge maint">Em manutenção: volta em {car.maintenanceGpsRemaining} GP</span>
+          <span className="badge maint">Em manutenção{car.maintenanceGpsRemaining > 0 && `: volta em ${car.maintenanceGpsRemaining} GP`}</span>
         ) : (
           <span className="badge done">Disponível</span>
         )}
@@ -73,7 +76,7 @@ export default async function CarPage({
       <div className="grid">
         <section className="card">
           <h2>Atributos</h2>
-          <CarForm action={updateCarAction.bind(null, car.id)} teams={teams.filter((t) => t.status === "ATIVA")} car={car} submitLabel="Salvar" />
+          <CarForm action={updateCarAction.bind(null, car.id)} teams={teams.filter((t) => t.status === "ATIVA")} car={car} unownedLabel={car.team ? undefined : label} submitLabel="Salvar" />
         </section>
         <div>
           {car.team && car.status === "DISPONIVEL" && (

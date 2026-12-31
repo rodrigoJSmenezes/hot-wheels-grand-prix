@@ -1,7 +1,11 @@
 node_modules
 .next
+# Bancos SQLite: o real, cópias de teste, backups e arquivos auxiliares
 *.db
-*.db-journal
+*.db-*
+*.db.*
+*.sqlite*
+*.bak
 .env
 next-env.d.ts
 *.tsbuildinfo
