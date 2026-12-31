@@ -57,6 +57,28 @@ sem confirmação do organizador. O app recusa propostas que quebrem as regras (
 disponíveis, caixa, múltiplos de 5 CR, carro de F1 fora do mercado) e confere tudo de novo no momento do
 aceite.
 
+## Chat com as Escuderias e Quadro de Observações
+
+Na aba **Realizador**, cada escuderia (inclusive a que só estreia na próxima temporada) tem um chat privado com
+o Realizador. O botão **Ouvir as Escuderias** pede a cada agente os carrinhos observados, a Química, perguntas e,
+se quiser, uma troca de informações ou uma negociação fora de hora. Depois de cada notícia divulgada, elas também
+perguntam, mas não negociam. O que se fala no chat entra em toda decisão da escuderia, e o app não conta quem é
+o Wildcard.
+
+- **Perguntas:** uma por notícia divulgada na temporada, mais uma. As não usadas acumulam. Podem ser ao
+  Realizador ou, em entrevista, a um carrinho; conferir depois o que o carrinho disse não gasta pergunta.
+- **Permissão:** pergunta sobre planos, caixa ou estratégia de outra escuderia só pode ser respondida depois que
+  ela disser o que pode ser contado.
+- **Troca de informações:** o Realizador leva a proposta; com o aceite, as duas informações são entregues juntas.
+- **Coletiva:** chat em grupo, lido e respondido por todas.
+- **Quadro de Observações** (tela pública **Quadro**): até 3 carrinhos por escuderia e as negociações fora de hora
+  concluídas. O interesse e o motivo podem ser blefe; só o Realizador vê o motivo real, no chat da escuderia.
+- **Negociação fora de hora:** 1 proposta por escuderia a cada "Ouvir", com as regras de elenco e caixa da janela.
+  Não acontece com leilão ou janela abertos.
+- **Química** (0 a 10, por carrinho) e **Confiança** nos conselhos do Realizador (começa em 5, revista após cada GP).
+
+Quem já tem um banco precisa criar as tabelas novas com `npm run db:push`, depois de copiar o arquivo do banco.
+
 ## Motores dos agentes
 
 Os agentes rodam na API do Claude (modelo `claude-opus-5-5`, com o fallback do servidor ligado para o caso
@@ -90,6 +112,7 @@ npm run dev     # abre em http://localhost:3000
 | `src/domain/auction.ts` | Regras puras do leilão (lances, obrigações, apuração, desempate), com testes |
 | `src/domain/transfers.ts` | Regras puras da janela de transferências, com testes |
 | `src/domain/wildcard.ts` | Regras puras do Wildcard, com testes |
+| `src/domain/chat.ts` | Regras puras do chat e do Quadro, com testes |
 | `src/agents/` | Template genérico do agente, motor Claude e motor simulado |
 | `src/server/` | Acesso ao banco e casos de uso (carrinhos, GPs, classificações) |
 | `src/app/` | Telas (Next.js App Router) e ações de formulário |

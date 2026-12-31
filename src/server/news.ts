@@ -5,6 +5,7 @@
 import { agentBackend, type AgentBackend } from "@/agents";
 import { NEWS_CONTEXT_MAX, type AgentIdentity } from "@/agents/template";
 import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
+import { loadChatMemory } from "./chat-memory";
 import { db } from "./db";
 
 /** Quantos comentários recentes das rivais o agente vê ao decidir no leilão e no mercado. */
@@ -17,6 +18,7 @@ type TeamRow = { id: number; name: string; agentName: string | null; agentPerson
  * Carregue uma vez por rodada e use a função devolvida para cada escuderia.
  */
 export async function loadIdentities(): Promise<(team: TeamRow) => AgentIdentity> {
+  const chatOf = await loadChatMemory();
   const comments = await db.newsComment.findMany({
     where: { news: { status: "PUBLICADA" } },
     include: { team: true, news: true },
@@ -28,6 +30,7 @@ export async function loadIdentities(): Promise<(team: TeamRow) => AgentIdentity
     agentName: team.agentName,
     personality: team.agentPersonality,
     newsContext: team.newsContext,
+    chat: chatOf(team.id),
     rivalComments: comments
       .filter((c) => c.teamId !== team.id)
       .slice(0, RIVAL_COMMENTS)
@@ -102,11 +105,14 @@ export async function runNewsReadings(newsId: number, backend: AgentBackend = ag
     loadCarSheets(),
     loadIdentities(),
   ]);
+  const allTeams = new Map(teams.map((t) => [t.id, t.name]));
   const pending = teams.filter((t) => {
     const reading = news.readings.find((r) => r.teamId === t.id);
     return !reading || reading.analysesRead < news.analyses.length;
   });
 
+  // O SQLite aceita uma gravação por vez: as leituras correm juntas, mas são gravadas em fila.
+  let saving: Promise<unknown> = Promise.resolve();
   return Promise.all(
     pending.map(async (team): Promise<ReadingResult> => {
       const reread = news.readings.some((r) => r.teamId === team.id);
@@ -120,6 +126,9 @@ export async function runNewsReadings(newsId: number, backend: AgentBackend = ag
             analyses: news.analyses.map((a) => ({ expert: a.expert, body: a.body })),
           },
           me: { cash: team.cash, squad: cars.filter((c) => c.teamId === team.id).map(sheet) },
+          otherCars: cars
+            .filter((c) => c.teamId !== team.id)
+            .map((c) => ({ owner: allTeams.get(c.teamId ?? 0) ?? "sem equipe", car: sheet(c) })),
           currentContext: team.newsContext,
           comments: news.comments.map((c) => ({ teamName: c.team.name, body: c.body })),
           reread,
@@ -129,7 +138,7 @@ export async function runNewsReadings(newsId: number, backend: AgentBackend = ag
         return { team: team.name, read: false, commented: false, note: error instanceof Error ? error.message : String(error) };
       }
       const context = (decision.context || team.newsContext || "").slice(0, NEWS_CONTEXT_MAX) || null;
-      await db.$transaction(async (tx) => {
+      const save = () => db.$transaction(async (tx) => {
         await tx.newsReading.upsert({
           where: { newsId_teamId: { newsId, teamId: team.id } },
           create: { newsId, teamId: team.id, evaluation: decision.evaluation, analysesRead: news.analyses.length },
@@ -138,6 +147,9 @@ export async function runNewsReadings(newsId: number, backend: AgentBackend = ag
         await tx.team.update({ where: { id: team.id }, data: { newsContext: context } });
         if (decision.comment) await tx.newsComment.create({ data: { newsId, teamId: team.id, body: decision.comment } });
       });
+      const mine = saving.then(save);
+      saving = mine.catch(() => undefined);
+      await mine;
       return { team: team.name, read: true, commented: !!decision.comment };
     }),
   );

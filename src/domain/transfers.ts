@@ -142,3 +142,42 @@ export function newValues(p: Proposal): { carId: number; value: number }[] {
   if (p.kind === "COMPRA") return [{ carId: p.requestedCarId!, value: p.cash }];
   return [];
 }
+
+/** Uma proposta como está gravada. */
+export type ProposalRow = {
+  kind: string;
+  proposerId: number;
+  /** Nulo só em propostas antigas de compra de carrinho sem equipe. */
+  counterpartyId: number | null;
+  offeredCarId: number | null;
+  requestedCarId: number | null;
+  cash: number;
+};
+
+/** Descrição legível de uma proposta, vista do proponente. */
+export function describeProposal(
+  row: ProposalRow,
+  teamName: (id: number) => string,
+  carName: (id: number) => string,
+): string {
+  const from = teamName(row.proposerId);
+  const offered = row.offeredCarId !== null ? `#${row.offeredCarId} ${carName(row.offeredCarId)}` : "";
+  const requested = row.requestedCarId !== null ? `#${row.requestedCarId} ${carName(row.requestedCarId)}` : "";
+  if (row.counterpartyId === null) {
+    // Registros antigos (regras removidas): compra de carrinho sem equipe e liberação.
+    return row.kind === "LIBERACAO"
+      ? `${from} libera ${offered}, que fica sem equipe`
+      : `${from} compra ${requested}, sem equipe, por ${row.cash} CR`;
+  }
+  const to = teamName(row.counterpartyId);
+  const money =
+    row.cash > 0 ? `, pagando ${row.cash} CR` : row.cash < 0 ? `, recebendo ${-row.cash} CR` : "";
+  switch (row.kind as ProposalKind) {
+    case "VENDA":
+      return `${from} vende ${offered} para ${to} por ${-row.cash} CR`;
+    case "COMPRA":
+      return `${from} compra ${requested} da ${to} por ${row.cash} CR`;
+    default:
+      return `${from} troca ${offered} por ${requested} da ${to}${money}`;
+  }
+}

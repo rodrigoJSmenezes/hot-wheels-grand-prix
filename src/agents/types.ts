@@ -1,3 +1,4 @@
+import type { ExchangeDecision, HearContext, HearDecision, PermissionDecision, ReplyContext, ReplyDecision } from "./chat";
 import type { ProposalKind } from "@/domain/transfers";
 import type { AgentIdentity, BidContext, ListingContext, NewsContext, ProposalContext, ResponseContext, VoteContext } from "./template";
 
@@ -56,4 +57,14 @@ export interface AgentBackend {
   list(identity: AgentIdentity, ctx: ListingContext): Promise<ListingDecision[]>;
   /** Lê e avalia uma notícia divulgada no Mural, atualiza o Contexto de Notícias e talvez comente. */
   readNews(identity: AgentIdentity, ctx: NewsContext): Promise<NewsDecision>;
+  /** Rodada "Ouvir as Escuderias": observados, Química, perguntas, troca de informações e negociação. */
+  hear(identity: AgentIdentity, ctx: HearContext): Promise<HearDecision>;
+  /** Responde a uma mensagem no chat privado ou na Coletiva. */
+  reply(identity: AgentIdentity, ctx: ReplyContext): Promise<ReplyDecision>;
+  /** Diz o que o Realizador pode contar a outra escuderia. */
+  permit(identity: AgentIdentity, question: string): Promise<PermissionDecision>;
+  /** Aceita ou recusa uma troca de informações. */
+  exchange(identity: AgentIdentity, offer: { from: string; offerTopic: string; want: string }): Promise<ExchangeDecision>;
+  /** Revê a Confiança no Realizador depois de um GP. */
+  reviewTrust(identity: AgentIdentity, gpName: string, current: number): Promise<{ score: number; reason: string }>;
 }

@@ -7,6 +7,7 @@ import type { MarketCarSheet, ProposalContext } from "@/agents/template";
 import type { ProposalDecision } from "@/agents/types";
 import type { Prisma } from "@prisma/client";
 import {
+  describeProposal,
   KIND_LABEL,
   MAX_CYCLES,
   MAX_PROPOSALS_PER_CYCLE,
@@ -17,6 +18,7 @@ import {
   type MarketTeam,
   type Proposal,
   type ProposalKind,
+  type ProposalRow,
 } from "@/domain/transfers";
 import { AgentSetupError, isSetupError, loadCarSheets } from "./agent-context";
 import { carLabel } from "./cars";
@@ -29,7 +31,7 @@ const PROPOSAL_ATTEMPTS = 2;
 const valueOf = (car: { currentValue: number; initialPrice: number }) => (car.currentValue > 0 ? car.currentValue : car.initialPrice);
 
 /** Estado do mercado no formato das regras puras. */
-async function marketState() {
+export async function marketState() {
   const [teams, cars] = await Promise.all([
     db.team.findMany({ where: { status: "ATIVA" }, orderBy: { name: "asc" } }),
     db.car.findMany(),
@@ -45,48 +47,10 @@ async function marketState() {
   return { teams, cars, marketTeams, marketCars };
 }
 
-type ProposalRow = {
-  kind: string;
-  proposerId: number;
-  /** Nulo só em propostas antigas de compra de carrinho sem equipe. */
-  counterpartyId: number | null;
-  offeredCarId: number | null;
-  requestedCarId: number | null;
-  cash: number;
-};
-
 const toProposal = (row: ProposalRow): Proposal => {
   if (row.counterpartyId === null) throw new Error("Proposta antiga sem escuderia do outro lado.");
   return { ...row, counterpartyId: row.counterpartyId, kind: row.kind as ProposalKind };
 };
-
-/** Descrição legível de uma proposta, vista do proponente. */
-export function describeProposal(
-  row: ProposalRow,
-  teamName: (id: number) => string,
-  carName: (id: number) => string,
-): string {
-  const from = teamName(row.proposerId);
-  const offered = row.offeredCarId !== null ? `#${row.offeredCarId} ${carName(row.offeredCarId)}` : "";
-  const requested = row.requestedCarId !== null ? `#${row.requestedCarId} ${carName(row.requestedCarId)}` : "";
-  if (row.counterpartyId === null) {
-    // Registros antigos (regras removidas): compra de carrinho sem equipe e liberação.
-    return row.kind === "LIBERACAO"
-      ? `${from} libera ${offered}, que fica sem equipe`
-      : `${from} compra ${requested}, sem equipe, por ${row.cash} CR`;
-  }
-  const to = teamName(row.counterpartyId);
-  const money =
-    row.cash > 0 ? `, pagando ${row.cash} CR` : row.cash < 0 ? `, recebendo ${-row.cash} CR` : "";
-  switch (row.kind as ProposalKind) {
-    case "VENDA":
-      return `${from} vende ${offered} para ${to} por ${-row.cash} CR`;
-    case "COMPRA":
-      return `${from} compra ${requested} da ${to} por ${row.cash} CR`;
-    default:
-      return `${from} troca ${offered} por ${requested} da ${to}${money}`;
-  }
-}
 
 /** Situação da janela na temporada: GPs concluídos, janela devida e janela aberta. */
 export async function windowStatus() {
@@ -123,7 +87,7 @@ async function openWindowOrThrow(windowId: number, phase: string) {
 }
 
 /** Converte a decisão do agente (nome da escuderia) em proposta das regras. */
-function fromDecision(d: ProposalDecision, proposerId: number, teamIdByName: Map<string, number>): Proposal | string {
+export function fromDecision(d: ProposalDecision, proposerId: number, teamIdByName: Map<string, number>): Proposal | string {
   const counterpartyId = teamIdByName.get(d.counterpartyName.trim().toLowerCase());
   if (counterpartyId === undefined) return `Escuderia "${d.counterpartyName}" não encontrada.`;
   return { kind: d.kind, proposerId, counterpartyId, offeredCarId: d.offeredCarId, requestedCarId: d.requestedCarId, cash: d.cash };
@@ -269,9 +233,13 @@ export async function runResponses(windowId: number, backend: AgentBackend = age
   await db.transferWindow.update({ where: { id: windowId }, data: { phase: "FIM_CICLO" } });
 }
 
-/** Executa uma operação aceita: confere as regras com o estado atual e move carrinhos e CR. */
 async function execute(tx: Prisma.TransactionClient, proposalId: number, windowName: string) {
-  const row = await tx.transferProposal.findUniqueOrThrow({ where: { id: proposalId } });
+  await applyOperation(tx, await tx.transferProposal.findUniqueOrThrow({ where: { id: proposalId } }), windowName);
+  await tx.transferProposal.update({ where: { id: proposalId }, data: { status: "CONCLUIDA", decidedAt: new Date() } });
+}
+
+/** Executa uma operação aceita: confere as regras com o estado atual e move carrinhos e CR. */
+export async function applyOperation(tx: Prisma.TransactionClient, row: ProposalRow, origin: string) {
   const p = toProposal(row);
   const [teams, cars] = await Promise.all([tx.team.findMany({ where: { status: "ATIVA" } }), tx.car.findMany()]);
   const errors = validateProposal(
@@ -290,7 +258,7 @@ async function execute(tx: Prisma.TransactionClient, proposalId: number, windowN
   const teamName = (id: number) => teams.find((t) => t.id === id)?.name ?? `#${id}`;
   const carById = new Map(cars.map((c) => [c.id, c]));
   const label = describeProposal(row, teamName, (id) => carLabel(carById.get(id)!));
-  const reason = `${windowName}: ${label}`;
+  const reason = `${origin}: ${label}`;
   const values = new Map(newValues(p).map((v) => [v.carId, v.value]));
 
   const move = async (carId: number, toTeamId: number) => {
@@ -317,7 +285,6 @@ async function execute(tx: Prisma.TransactionClient, proposalId: number, windowN
       ],
     });
   }
-  await tx.transferProposal.update({ where: { id: proposalId }, data: { status: "CONCLUIDA", decidedAt: new Date() } });
 }
 
 async function expireOpen(windowId: number) {
