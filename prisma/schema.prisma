@@ -343,3 +343,32 @@ model NewsComment {
   body      String
   createdAt DateTime @default(now())
 }
+
+/// Wildcard da temporada: um único carrinho sem equipe, secreto até a primeira manutenção.
+/// Não é uma escuderia: não tem agente nem disputa construtores.
+model Wildcard {
+  id         Int             @id @default(autoincrement())
+  seasonId   Int             @unique
+  carId      Int
+  /// SORTEIO (fim do primeiro leilão) | REALIZADOR (escolhido na tela do Realizador)
+  source     String
+  /// Primeira ida à manutenção, quando o segredo acaba (nulo = ainda secreto).
+  revealedAt DateTime?
+  createdAt  DateTime        @default(now())
+  entries    WildcardEntry[]
+}
+
+/// Movimento de CR do Wildcard. O saldo é a soma dos lançamentos.
+model WildcardEntry {
+  id          Int      @id @default(autoincrement())
+  wildcardId  Int
+  wildcard    Wildcard @relation(fields: [wildcardId], references: [id], onDelete: Cascade)
+  type        String // PREMIO_GP | MANUTENCAO
+  /// Todo GP lançado com o Wildcard definido tem um lançamento, mesmo que de 0 CR.
+  gpId        Int?
+  amount      Int
+  description String
+  createdAt   DateTime @default(now())
+
+  @@unique([wildcardId, gpId])
+}

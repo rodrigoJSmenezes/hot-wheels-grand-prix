@@ -22,6 +22,7 @@ import { db } from "./db";
 import { getActiveSeason } from "./gps";
 import { loadIdentities } from "./news";
 import { constructorsStandings } from "./standings";
+import { releaseWildcard } from "./wildcard";
 
 export async function concludedGpsInActiveSeason() {
   const season = await getActiveSeason();
@@ -116,6 +117,7 @@ export async function closeSeason(nextSeasonName: string) {
     const teams = await tx.team.findMany();
     const turnover = seasonTurnover(teams);
     await tx.season.update({ where: { id: season.id }, data: { status: "ENCERRADA" } });
+    await releaseWildcard(tx, season.id);
     const next = await tx.season.create({ data: { name: nextSeasonName } });
     for (const a of turnover.cashAdjustments) {
       await tx.team.update({ where: { id: a.teamId }, data: { cash: STARTING_CASH } });

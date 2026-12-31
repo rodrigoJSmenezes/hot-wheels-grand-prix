@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { canInvest, INVESTMENT_COST, MAINTENANCE_GPS, MAX_SQUAD } from "@/domain/rules";
 import { db } from "./db";
+import { assertNotWildcard, dragWildcard } from "./wildcard";
 
 export interface CarInput {
   name: string;
@@ -51,7 +52,10 @@ export async function createCar(input: CarInput) {
 export async function updateCar(id: number, input: CarInput, reason: string) {
   return db.$transaction(async (tx) => {
     const before = await tx.car.findUniqueOrThrow({ where: { id } });
-    if (input.teamId !== null && input.teamId !== before.teamId) await assertSquadRoom(tx, input.teamId, id);
+    if (input.teamId !== null && input.teamId !== before.teamId) {
+      await assertNotWildcard(tx, id);
+      await assertSquadRoom(tx, input.teamId, id);
+    }
     const car = await tx.car.update({ where: { id }, data: input });
     for (const field of TRACKED) {
       const oldValue = show(before[field as keyof typeof before]);
@@ -64,7 +68,10 @@ export async function updateCar(id: number, input: CarInput, reason: string) {
   });
 }
 
-/** Investimento: 50 CR, o carrinho vai para manutenção por 2 GPs e volta com +10 de Eficiência. */
+/**
+ * Investimento: 50 CR, o carrinho vai para manutenção por 2 GPs e volta com +10 de Eficiência.
+ * Na primeira vez da temporada, o Wildcard vai junto; devolve o nome dele nesse caso.
+ */
 export async function investInCar(carId: number) {
   return db.$transaction(async (tx) => {
     const car = await tx.car.findUniqueOrThrow({ where: { id: carId }, include: { team: true } });
@@ -100,6 +107,8 @@ export async function investInCar(carId: number) {
         reason: `Investimento de ${INVESTMENT_COST} CR pela ${car.team.name}`,
       },
     });
+    const wildcard = await dragWildcard(tx, car.team.name);
+    return { wildcard: wildcard && carLabel(wildcard) };
   });
 }
 

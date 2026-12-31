@@ -33,6 +33,7 @@ import {
   runProposals,
   runResponses,
 } from "@/server/transfers";
+import { chooseWildcard, endWildcardMaintenance, sendWildcard } from "@/server/wildcard";
 
 function text(form: FormData, key: string): string | null {
   const value = String(form.get(key) ?? "").trim();
@@ -103,13 +104,18 @@ export async function updateCarAction(id: number, form: FormData) {
 }
 
 export async function investAction(id: number) {
+  let wildcard: string | null;
   try {
-    await investInCar(id);
+    ({ wildcard } = await investInCar(id));
   } catch (error) {
     back(`/carrinhos/${id}`, { erro: message(error) });
   }
   revalidatePath("/", "layout");
-  back(`/carrinhos/${id}`, { ok: "Investimento feito: o carrinho está em manutenção pelos próximos 2 GPs." });
+  back(`/carrinhos/${id}`, {
+    ok:
+      "Investimento feito: o carrinho está em manutenção pelos próximos 2 GPs." +
+      (wildcard ? ` O Wildcard, ${wildcard}, foi junto, sem custo para a escuderia.` : ""),
+  });
 }
 
 export async function createModalityAction(form: FormData) {
@@ -341,12 +347,13 @@ export async function reauctionAction(auctionId: number) {
 }
 
 export async function closeAuctionAction(auctionId: number) {
+  let drawn: boolean;
   try {
-    await closeAuction(auctionId);
+    drawn = (await closeAuction(auctionId)).wildcardDrawn;
   } catch (error) {
     back("/leilao", { erro: message(error) });
   }
-  back("/leilao", { ok: "Leilão encerrado." });
+  back("/leilao", { ok: `Leilão encerrado.${drawn ? " O Wildcard da temporada foi sorteado em segredo." : ""}` });
 }
 
 export async function openWindowAction() {
@@ -554,4 +561,36 @@ export async function rereadNewsAction(id: number) {
   }
   revalidatePath("/", "layout");
   back("/noticias", { ok: summary });
+}
+
+export async function chooseWildcardAction(form: FormData) {
+  try {
+    const carId = int(form, "carId");
+    if (!carId) throw new Error("Escolha um carrinho.");
+    await chooseWildcard(carId);
+  } catch (error) {
+    back("/realizador", { erro: message(error) });
+  }
+  revalidatePath("/realizador");
+  back("/realizador", { ok: "Wildcard definido em segredo." });
+}
+
+export async function sendWildcardAction() {
+  try {
+    await sendWildcard();
+  } catch (error) {
+    back("/realizador", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/realizador", { ok: "O Wildcard foi para a manutenção. Encerre quando quiser." });
+}
+
+export async function endWildcardMaintenanceAction() {
+  try {
+    await endWildcardMaintenance();
+  } catch (error) {
+    back("/realizador", { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back("/realizador", { ok: "Manutenção encerrada: o Wildcard está disponível, com +10 de Eficiência." });
 }

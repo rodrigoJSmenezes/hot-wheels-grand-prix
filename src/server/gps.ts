@@ -9,6 +9,7 @@ import {
   type TeamPlacement,
 } from "@/domain/rules";
 import { db } from "./db";
+import { activeWildcard, creditWildcard } from "./wildcard";
 
 export async function getActiveSeason() {
   const season = await db.season.findFirst({ where: { status: "ATIVA" }, orderBy: { id: "desc" } });
@@ -73,7 +74,11 @@ async function applyOutcome(tx: Prisma.TransactionClient, gpId: number, gpName: 
 /** Primeiro lançamento de um GP: avança a manutenção de todos os carrinhos e conclui o GP. */
 async function concludeIfFirst(tx: Prisma.TransactionClient, gp: { id: number; name: string; status: string }) {
   if (gp.status === "CONCLUIDO") return;
-  const inMaintenance = await tx.car.findMany({ where: { status: "MANUTENCAO" } });
+  // A manutenção do Wildcard não conta GPs: só o Realizador encerra.
+  const wildcard = await activeWildcard(tx);
+  const inMaintenance = await tx.car.findMany({
+    where: { status: "MANUTENCAO", NOT: wildcard ? { id: wildcard.carId } : undefined },
+  });
   for (const car of inMaintenance) {
     const next = advanceMaintenance({
       status: "MANUTENCAO",
@@ -111,6 +116,7 @@ export async function recordIndividualResult(gpId: number, placements: Placement
   const outcome = scoreIndividualGp(cars, placements);
   await db.$transaction(async (tx) => {
     await applyOutcome(tx, gpId, gp.name, outcome);
+    await creditWildcard(tx, gp, outcome.scores);
     await concludeIfFirst(tx, gp);
   });
   return outcome;
@@ -132,6 +138,7 @@ export async function recordTeamResult(gpId: number, placements: TeamPlacement[]
     await tx.gpTeamResult.deleteMany({ where: { gpId } });
     for (const p of placements) await tx.gpTeamResult.create({ data: { gpId, ...p } });
     await applyOutcome(tx, gpId, gp.name, outcome);
+    await creditWildcard(tx, gp, outcome.scores);
     await concludeIfFirst(tx, gp);
   });
   return outcome;

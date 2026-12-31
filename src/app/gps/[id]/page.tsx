@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { deleteGpAction, drawAction, individualResultAction, teamResultAction, updateGpAction } from "@/app/actions";
 import { Flash } from "@/components/Flash";
 import { individualPoints, individualPrize, TEAM_MODALITY_POINTS } from "@/domain/rules";
+import { teamLabel } from "@/domain/wildcard";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
 import { individualParticipants } from "@/server/gps";
+import { revealedWildcardCarId } from "@/server/wildcard";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export default async function GpPage({
     db.team.findMany({ where: { status: "ATIVA" }, orderBy: { name: "asc" } }),
   ]);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
+  const wildcardId = await revealedWildcardCarId(gp.seasonId);
   const done = gp.status === "CONCLUIDO";
   const drawnCars = new Map(
     (await db.car.findMany({ where: { id: { in: gp.draws.map((d) => d.carId) } } })).map((c) => [c.id, c]),
@@ -54,7 +57,7 @@ export default async function GpPage({
       </div>
 
       {gp.modality.format === "INDIVIDUAL" ? (
-        <IndividualEntry gpId={id} done={done} results={gp.results} />
+        <IndividualEntry gpId={id} wildcardId={wildcardId} done={done} results={gp.results} />
       ) : (
         <TeamEntry
           gpId={id}
@@ -81,7 +84,7 @@ export default async function GpPage({
                     <tr key={r.id}>
                       <td><Link href={`/carrinhos/${r.carId}`}>{carLabel(r.car)}</Link></td>
                       <td className="muted">
-                        {r.ownerTeamId ? teamName.get(r.ownerTeamId) : r.playedForTeamId ? `sorteado: ${teamName.get(r.playedForTeamId)}` : "Sem equipe"}
+                        {r.ownerTeamId ? teamName.get(r.ownerTeamId) : r.playedForTeamId ? `sorteado: ${teamName.get(r.playedForTeamId)}` : teamLabel({ id: r.carId }, wildcardId)}
                       </td>
                       <td className="num">{r.position ? `${r.position}º` : "—"}</td>
                       <td className="num">{r.points}</td>
@@ -149,10 +152,12 @@ export default async function GpPage({
 
 async function IndividualEntry({
   gpId,
+  wildcardId,
   done,
   results,
 }: {
   gpId: number;
+  wildcardId: number | null;
   done: boolean;
   results: { carId: number; position: number | null }[];
 }) {
@@ -176,7 +181,7 @@ async function IndividualEntry({
             {participants.map((car) => (
               <tr key={car.id}>
                 <td>{carLabel(car)}</td>
-                <td className="muted">{car.team?.name ?? "Sem equipe"}</td>
+                <td className="muted">{teamLabel(car, wildcardId)}</td>
                 <td className="num">
                   <input className="pos" name={`pos-${car.id}`} type="number" min={1} max={n} required defaultValue={previous.get(car.id) ?? ""} />
                 </td>
