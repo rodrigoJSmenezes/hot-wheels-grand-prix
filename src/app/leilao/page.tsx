@@ -10,6 +10,7 @@ import {
   runNextLotAction,
   startAuctionAction,
 } from "@/app/actions";
+import { PendingQuestions } from "@/components/PendingQuestions";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { carsForNextAuction, getOpenAuction, teamsNeedingCars } from "@/server/auction";
@@ -53,6 +54,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
       <>
         <h1>Leilão</h1>
         <Flash {...flash} />
+        <PendingQuestions />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Iniciar leilão</h2>
           <p className="muted">
@@ -108,6 +110,7 @@ export default async function AuctionPage({ searchParams }: { searchParams: Prom
     <>
       <h1>{auction.name}</h1>
       <Flash {...flash} />
+        <PendingQuestions />
       <div className="grid">
         {teams.map((t) => (
           <div className="card" key={t.id} style={{ marginBottom: 0 }}>

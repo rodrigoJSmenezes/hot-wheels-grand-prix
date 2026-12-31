@@ -11,6 +11,19 @@ import {
   runNextLot,
   startAuction,
 } from "@/server/auction";
+import {
+  answerQuestion,
+  askPermission,
+  carryExchange,
+  hearTeams,
+  refuseExchange,
+  retryGroupReplies,
+  retryReply,
+  reviewTrust,
+  sendGroupMessage,
+  sendMessage,
+  waivePermission,
+} from "@/server/chat";
 import { createCar, investInCar, updateCar, type CarInput } from "@/server/cars";
 import { deleteModality, updateModality } from "@/server/catalog";
 import { db } from "@/server/db";
@@ -232,7 +245,22 @@ export async function drawAction(id: number) {
   back(`/gps/${id}`, { ok: "Sorteio feito." });
 }
 
+async function isFirstResult(id: number) {
+  return (await db.gp.findUniqueOrThrow({ where: { id } })).status !== "CONCLUIDO";
+}
+
+/** Revisão da Confiança no primeiro lançamento do GP. Se falhar, o resultado continua valendo. */
+async function trustAfterGp(id: number): Promise<string> {
+  try {
+    const { failed } = await reviewTrust(id);
+    return failed.length ? ` Sem revisão da Confiança: ${failed.join(", ")} (peça de novo na aba Realizador).` : "";
+  } catch (error) {
+    return ` A Confiança não foi revista: ${message(error)} Peça de novo na aba Realizador.`;
+  }
+}
+
 export async function individualResultAction(id: number, form: FormData) {
+  let first = false;
   try {
     const placements: { carId: number; position: number }[] = [];
     for (const [key, value] of form.entries()) {
@@ -243,15 +271,18 @@ export async function individualResultAction(id: number, form: FormData) {
       }
       placements.push({ carId: Number(key.slice(4)), position });
     }
+    first = await isFirstResult(id);
     await recordIndividualResult(id, placements);
   } catch (error) {
     back(`/gps/${id}`, { erro: message(error) });
   }
+  const trust = first ? await trustAfterGp(id) : "";
   revalidatePath("/", "layout");
-  back(`/gps/${id}`, { ok: "Resultado lançado. Pontos e prêmios calculados." });
+  back(`/gps/${id}`, { ok: `Resultado lançado. Pontos e prêmios calculados.${trust}` });
 }
 
 export async function teamResultAction(id: number, form: FormData) {
+  let first = false;
   try {
     const placements: { teamId: number; position: number }[] = [];
     for (const position of [1, 2, 3, 4]) {
@@ -259,12 +290,14 @@ export async function teamResultAction(id: number, form: FormData) {
       if (teamId !== null) placements.push({ teamId, position });
     }
     if (placements.length === 0) throw new Error("Informe ao menos a equipe vencedora.");
+    first = await isFirstResult(id);
     await recordTeamResult(id, placements);
   } catch (error) {
     back(`/gps/${id}`, { erro: message(error) });
   }
+  const trust = first ? await trustAfterGp(id) : "";
   revalidatePath("/", "layout");
-  back(`/gps/${id}`, { ok: "Resultado lançado. Pontos e prêmios calculados." });
+  back(`/gps/${id}`, { ok: `Resultado lançado. Pontos e prêmios calculados.${trust}` });
 }
 
 export async function updateTeamAgentAction(id: number, form: FormData) {
@@ -541,10 +574,19 @@ export async function deleteAnalysisAction(id: number) {
   back("/noticias", { ok: "Análise removida." });
 }
 
+/** Depois de uma notícia, as escuderias também perguntam. Se falhar, a notícia continua divulgada. */
+async function hearAfterNews(): Promise<string> {
+  try {
+    return hearSummary(await hearTeams({ deals: false }));
+  } catch (error) {
+    return `As escuderias não fizeram perguntas: ${message(error)}`;
+  }
+}
+
 export async function publishNewsAction(id: number) {
   let summary: string;
   try {
-    summary = `Notícia divulgada no Mural. ${readingSummary(await publishNews(id))}`;
+    summary = `Notícia divulgada no Mural. ${readingSummary(await publishNews(id))} ${await hearAfterNews()}`;
   } catch (error) {
     back("/noticias", { erro: message(error) });
   }
@@ -593,4 +635,102 @@ export async function endWildcardMaintenanceAction() {
   }
   revalidatePath("/", "layout");
   back("/realizador", { ok: "Manutenção encerrada: o Wildcard está disponível, com +10 de Eficiência." });
+}
+
+// ---------------------------------------------------------------------------
+// Chat com as Escuderias (aba Realizador)
+// ---------------------------------------------------------------------------
+
+function hearSummary(r: { questions: number; closed: number; failed: string[] }): string {
+  const parts = [r.questions ? `As escuderias fizeram ${r.questions} pergunta(s) na aba Realizador.` : "As escuderias não têm perguntas agora."];
+  if (r.closed) parts.push(`${r.closed} negociação(ões) fora de hora concluída(s): veja o Quadro.`);
+  if (r.failed.length) parts.push(`Sem resposta: ${r.failed.join(", ")}.`);
+  return parts.join(" ");
+}
+
+/** Roda a ação, atualiza as telas e volta para `path` com o resultado. */
+async function chatAction(path: string, run: () => Promise<string>): Promise<never> {
+  let ok: string;
+  try {
+    ok = await run();
+  } catch (error) {
+    revalidatePath("/", "layout");
+    back(path, { erro: message(error) });
+  }
+  revalidatePath("/", "layout");
+  back(path, { ok });
+}
+
+const chatPath = (teamId: number) => `/realizador/chat/${teamId}`;
+
+export async function hearTeamsAction() {
+  await chatAction("/realizador", async () => hearSummary(await hearTeams({ deals: true })));
+}
+
+export async function sendMessageAction(teamId: number, form: FormData) {
+  await chatAction(chatPath(teamId), async () => {
+    await sendMessage(teamId, text(form, "body"));
+    return "A escuderia respondeu.";
+  });
+}
+
+export async function answerQuestionAction(teamId: number, questionId: number, form: FormData) {
+  await chatAction(chatPath(teamId), async () => {
+    await answerQuestion(questionId, text(form, "body"));
+    return "Resposta enviada.";
+  });
+}
+
+export async function retryReplyAction(teamId: number) {
+  await chatAction(chatPath(teamId), async () => {
+    await retryReply(teamId);
+    return "A escuderia respondeu.";
+  });
+}
+
+export async function askPermissionAction(teamId: number, questionId: number, form: FormData) {
+  await chatAction(chatPath(teamId), async () => {
+    const r = await askPermission(questionId, int(form, "targetTeamId") ?? 0, text(form, "body"));
+    return r.status === "NEGADA" ? `A ${r.team} não deixou contar. Avise que você não pode responder.` : `A ${r.team} respondeu: veja abaixo o que você pode contar.`;
+  });
+}
+
+export async function waivePermissionAction(teamId: number, questionId: number) {
+  await chatAction(chatPath(teamId), async () => {
+    await waivePermission(questionId);
+    return "Permissão dispensada. Você já pode responder.";
+  });
+}
+
+export async function carryExchangeAction(id: number) {
+  await chatAction("/realizador", async () => {
+    const r = await carryExchange(id);
+    return r.accepted ? `A ${r.target} aceitou, e as duas informações foram entregues.` : `A ${r.target} recusou a troca.`;
+  });
+}
+
+export async function refuseExchangeAction(id: number) {
+  await chatAction("/realizador", async () => {
+    await refuseExchange(id);
+    return "Proposta não levada. A escuderia foi avisada.";
+  });
+}
+
+export async function sendGroupMessageAction(form: FormData) {
+  await chatAction("/realizador/coletiva", async () => groupSummary(await sendGroupMessage(text(form, "body"))));
+}
+
+export async function retryGroupAction() {
+  await chatAction("/realizador/coletiva", async () => groupSummary(await retryGroupReplies()));
+}
+
+function groupSummary(r: { answered: number; failed: string[] }) {
+  return `${r.answered} escuderia(s) responderam.${r.failed.length ? ` Sem resposta: ${r.failed.join(", ")}.` : ""}`;
+}
+
+export async function reviewTrustAction(gpId: number) {
+  await chatAction("/realizador", async () => {
+    const { failed } = await reviewTrust(gpId);
+    return failed.length ? `Sem resposta: ${failed.join(", ")}.` : "Confiança revista.";
+  });
 }

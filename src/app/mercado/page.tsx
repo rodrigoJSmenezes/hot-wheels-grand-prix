@@ -8,12 +8,13 @@ import {
   runProposalsAction,
   runResponsesAction,
 } from "@/app/actions";
+import { PendingQuestions } from "@/components/PendingQuestions";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
-import { KIND_LABEL, MAX_CYCLES, WINDOW_EVERY_GPS, type ProposalKind } from "@/domain/transfers";
+import { describeProposal, KIND_LABEL, MAX_CYCLES, WINDOW_EVERY_GPS, type ProposalKind } from "@/domain/transfers";
 import { carLabel } from "@/server/cars";
 import { db } from "@/server/db";
-import { describeProposal, phaseOf, windowStatus } from "@/server/transfers";
+import { phaseOf, windowStatus } from "@/server/transfers";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
     <>
       <h1>Mercado</h1>
       <Flash {...flash} />
+      <PendingQuestions />
       <div className="grid">
         {teams.map((t) => (
           <div className="card" key={t.id} style={{ marginBottom: 0 }}>

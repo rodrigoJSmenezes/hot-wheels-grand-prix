@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { chooseWildcardAction, endWildcardMaintenanceAction, sendWildcardAction } from "@/app/actions";
+import { ChatOverview } from "@/components/ChatOverview";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { INVESTMENT_COST, INVESTMENT_EFFICIENCY_GAIN } from "@/domain/rules";
@@ -28,6 +29,7 @@ export default async function OrganizerPage({
     <>
       <h1>Realizador</h1>
       <Flash {...params} />
+      <ChatOverview />
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Wildcard da {season.name}</h2>
         {!wildcard ? (

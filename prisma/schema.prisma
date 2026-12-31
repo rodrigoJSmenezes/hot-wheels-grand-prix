@@ -372,3 +372,119 @@ model WildcardEntry {
 
   @@unique([wildcardId, gpId])
 }
+
+// ---------------------------------------------------------------------------
+// Chat com as Escuderias e Quadro de Observações. Só tabelas novas, sem relação declarada com as
+// antigas, para que a atualização do banco não mexa em nada do que já existe.
+// ---------------------------------------------------------------------------
+
+/// Mensagem do chat privado (GROUP = Coletiva, lida por todas as escuderias).
+model ChatMessage {
+  id          Int      @id @default(autoincrement())
+  room        String // TEAM | GROUP
+  /// No chat privado, a escuderia da conversa. Na Coletiva, quem falou (nulo = Realizador).
+  teamId      Int?
+  author      String // ESCUDERIA | REALIZADOR | CARRINHO
+  /// TEXTO | PERGUNTA | ENTREVISTA (pergunta ao carrinho) | CHECAGEM (conferir o que o carrinho disse) | TROCA
+  kind        String   @default("TEXTO")
+  carId       Int?
+  /// Outra escuderia cujos planos, caixa ou estratégia a pergunta envolve: pede permissão antes.
+  aboutTeamId Int?
+  /// Mensagem que esta responde.
+  replyToId   Int?
+  answered    Boolean  @default(false)
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([room, teamId])
+}
+
+/// Pedido de permissão à escuderia envolvida numa pergunta. Ela não sabe quem perguntou.
+model PermissionRequest {
+  id           Int       @id @default(autoincrement())
+  questionId   Int       @unique
+  targetTeamId Int
+  body         String
+  /// PENDENTE | LIBERADA | PARCIAL | NEGADA | DISPENSADA (o Realizador viu que é só sobre carrinhos)
+  status       String    @default("PENDENTE")
+  /// O que o Realizador pode contar, nas palavras da escuderia.
+  answer       String?
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+}
+
+/// Troca de informações entre duas escuderias, sempre levada pelo Realizador.
+model InfoExchange {
+  id          Int       @id @default(autoincrement())
+  requesterId Int
+  targetId    Int
+  /// Assunto oferecido, que a outra escuderia vê antes de aceitar.
+  offerTopic  String
+  /// Informação oferecida, entregue só se a outra aceitar.
+  offerInfo   String
+  want        String
+  targetInfo  String?
+  reasoning   String?
+  /// PENDENTE | CONCLUIDA | RECUSADA (pela outra escuderia) | NEGADA (o Realizador não levou)
+  status      String    @default("PENDENTE")
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+}
+
+/// Carrinho observado, no Quadro de Observações. O interesse e o motivo público podem ser blefe.
+model WatchEntry {
+  id           Int      @id @default(autoincrement())
+  teamId       Int
+  carId        Int
+  /// Motivo mostrado no Quadro (nulo = sem motivo declarado).
+  publicReason String?
+  /// Motivo verdadeiro: só o Realizador vê.
+  realReason   String
+  bluff        Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@unique([teamId, carId])
+}
+
+/// Negociação fora do leilão e da janela. As concluídas ficam expostas no Quadro de Observações.
+model OffHoursDeal {
+  id                Int      @id @default(autoincrement())
+  kind              String // VENDA | COMPRA | TROCA
+  proposerId        Int
+  counterpartyId    Int
+  offeredCarId      Int?
+  requestedCarId    Int?
+  cash              Int
+  status            String // CONCLUIDA | RECUSADA | INVALIDA
+  /// Motivo mostrado à outra escuderia e no Quadro: pode ser blefe.
+  publicReason      String?
+  /// Motivo verdadeiro: só o Realizador vê.
+  realReason        String?
+  responseReasoning String?
+  notes             String?
+  createdAt         DateTime @default(now())
+}
+
+/// Química: nota de 0 a 10 da escuderia para a combinação com um carrinho.
+model Chemistry {
+  id        Int      @id @default(autoincrement())
+  teamId    Int
+  carId     Int
+  score     Int
+  reason    String
+  updatedAt DateTime @updatedAt
+
+  @@unique([teamId, carId])
+}
+
+/// Confiança da escuderia nos conselhos do Realizador, revista depois de cada GP. Começa em 5.
+model TrustReview {
+  id        Int      @id @default(autoincrement())
+  teamId    Int
+  gpId      Int
+  score     Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, gpId])
+}

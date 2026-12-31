@@ -8,6 +8,7 @@
 import type { Obligation } from "@/domain/auction";
 import { BID_STEP } from "@/domain/auction";
 import { MAX_SQUAD, MIN_SQUAD } from "@/domain/rules";
+import { chatSection, type ChatMemory } from "./chat";
 
 /** Personalidade usada quando a escuderia ainda não tem uma própria. */
 export const DEFAULT_PERSONALITY = [
@@ -25,6 +26,8 @@ export interface AgentIdentity {
   newsContext?: string | null;
   /** Comentários recentes das rivais no Mural de Notícias (podem ser blefe). */
   rivalComments?: string[];
+  /** Chat com o Realizador, Química, Confiança e Quadro de Observações. */
+  chat?: ChatMemory | null;
 }
 
 export interface CarSheet {
@@ -126,7 +129,7 @@ ${identity.personality?.trim() || DEFAULT_PERSONALITY}
 Sua personalidade é o principal critério para decidir se participa de um lote e quanto oferta: ela define o quanto você arrisca, que tipo de carrinho combina com a escuderia e como pesa preço, eficiência, idade, histórico e a personalidade de cada carrinho. Seja coerente com ela de um lote para o outro.
 
 ${AUCTION_RULES}
-${newsSection(identity)}
+${newsSection(identity)}${chatSection(identity.chat)}
 COMO RESPONDER
 - Sempre responda chamando a ferramenta indicada no pedido, uma única vez.
 - O app confere o lance. Um lance que quebre as regras é recusado e você terá de refazer.
@@ -252,7 +255,8 @@ export interface IncomingProposal {
 }
 
 export interface ResponseContext {
-  window: { name: string; cycle: number };
+  /** Sem ciclo numa negociação fora de hora. */
+  window: { name: string; cycle: number | null };
   me: { cash: number; squad: MarketCarSheet[] };
   incoming: IncomingProposal[];
 }
@@ -264,7 +268,7 @@ export function buildMarketSystemPrompt(identity: AgentIdentity): string {
 ${TRANSFER_RULES}`;
 }
 
-function marketCarLine(car: MarketCarSheet): string {
+export function marketCarLine(car: MarketCarSheet): string {
   return `#${car.id} ${carSheet(car).replace(/\n/g, "\n    ")}`;
 }
 
@@ -297,7 +301,7 @@ export function buildProposalRequest(ctx: ProposalContext): string {
 
 export function buildResponseRequest(ctx: ResponseContext): string {
   return [
-    `${ctx.window.name.toUpperCase()}: CICLO ${ctx.window.cycle}, RODADA DE RESPOSTAS`,
+    ctx.window.cycle === null ? ctx.window.name.toUpperCase() : `${ctx.window.name.toUpperCase()}: CICLO ${ctx.window.cycle}, RODADA DE RESPOSTAS`,
     "",
     "SUA ESCUDERIA",
     `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length} carrinhos.`,
@@ -394,6 +398,8 @@ export interface NewsItem {
 export interface NewsContext {
   news: NewsItem;
   me: { cash: number; squad: CarSheet[] };
+  /** Todos os outros carrinhos, com Personalidade e Observações. */
+  otherCars: { owner: string; car: CarSheet }[];
   /** Contexto de Notícias atual da escuderia, antes desta leitura. */
   currentContext: string | null;
   /** Comentários já feitos nesta notícia, por escuderia. */
@@ -425,7 +431,11 @@ export function buildNewsRequest(ctx: NewsContext): string {
     ctx.comments.length ? ctx.comments.map((c) => `- ${c.teamName}: ${c.body}`).join("\n") : "Nenhum ainda.",
     "",
     "SUA ESCUDERIA",
-    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length ? ctx.me.squad.map(carLine).join("; ") : "nenhum carrinho"}.`,
+    `Caixa: ${ctx.me.cash} CR. Elenco: ${ctx.me.squad.length ? "" : "nenhum carrinho."}`,
+    ...ctx.me.squad.map((c) => `- ${carSheet(c).replace(/\n/g, "\n  ")}`),
+    "",
+    "OUTROS CARRINHOS DO CAMPEONATO",
+    ...ctx.otherCars.map(({ owner, car }) => `- [${owner}] ${carSheet(car).replace(/\n/g, "\n  ")}`),
     "",
     "SEU CONTEXTO DE NOTÍCIAS ATUAL",
     ctx.currentContext?.trim() || "Vazio: esta é a primeira notícia que você registra.",

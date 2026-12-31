@@ -4,6 +4,26 @@
  */
 import type { ProposalKind } from "@/domain/transfers";
 import {
+  buildExchangeRequest,
+  buildHearRequest,
+  buildPermissionRequest,
+  buildReplyRequest,
+  buildTrustRequest,
+  chatSystemPrompt,
+  EXCHANGE_TOOL,
+  hearSystemPrompt,
+  hearTool,
+  parseExchangeDecision,
+  parseHear,
+  parsePermission,
+  parseReply,
+  PERMISSION_TOOL,
+  replyTool,
+  TRUST_TOOL,
+  type HearContext,
+  type ReplyContext,
+} from "./chat";
+import {
   buildBidRequest,
   buildListingRequest,
   buildListingSystemPrompt,
@@ -229,6 +249,28 @@ export abstract class LlmAgentBackend implements AgentBackend {
       context: String(out.contexto ?? "").trim(),
       comment: comment || null,
     };
+  }
+
+  async hear(identity: AgentIdentity, ctx: HearContext) {
+    const dealTeams = ctx.canDeal ? ctx.others.map((t) => t.teamName) : [];
+    return parseHear(await this.ask(hearSystemPrompt(identity), buildHearRequest(ctx), hearTool(ctx.partners, dealTeams)));
+  }
+
+  async reply(identity: AgentIdentity, ctx: ReplyContext) {
+    return parseReply(await this.ask(chatSystemPrompt(identity), buildReplyRequest(ctx), replyTool(ctx.group ? [] : ctx.partners)));
+  }
+
+  async permit(identity: AgentIdentity, question: string) {
+    return parsePermission(await this.ask(chatSystemPrompt(identity), buildPermissionRequest(question), PERMISSION_TOOL));
+  }
+
+  async exchange(identity: AgentIdentity, offer: { from: string; offerTopic: string; want: string }) {
+    return parseExchangeDecision(await this.ask(chatSystemPrompt(identity), buildExchangeRequest(offer), EXCHANGE_TOOL));
+  }
+
+  async reviewTrust(identity: AgentIdentity, gpName: string, current: number) {
+    const out = await this.ask(chatSystemPrompt(identity), buildTrustRequest(gpName, current), TRUST_TOOL);
+    return { score: typeof out.nota === "number" ? out.nota : NaN, reason: String(out.motivo ?? "").trim() };
   }
 
   async respond(identity: AgentIdentity, ctx: ResponseContext): Promise<ResponseDecision[]> {

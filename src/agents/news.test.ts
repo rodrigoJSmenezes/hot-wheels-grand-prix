@@ -12,6 +12,7 @@ const ctx: NewsContext = {
     analyses: [{ expert: "Galvão", body: "Carrinhos leves sofrem na chuva." }],
   },
   me: { cash: 400, squad: [] },
+  otherCars: [],
   currentContext: "Carrinhos antigos estão em baixa.",
   comments: [{ teamName: "McLaren", body: "Chuva não muda nada." }],
   reread: false,

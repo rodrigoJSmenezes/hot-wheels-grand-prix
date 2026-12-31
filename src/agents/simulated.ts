@@ -5,6 +5,7 @@
 import { minimumBid } from "@/domain/auction";
 import { MIN_SQUAD } from "@/domain/rules";
 import { MAX_SQUAD } from "@/domain/rules";
+import type { ExchangeDecision, HearContext, HearDecision, PermissionDecision, ReplyContext, ReplyDecision } from "./chat";
 import {
   NEWS_CONTEXT_MAX,
   type AgentIdentity,
@@ -93,6 +94,41 @@ export class SimulatedAgentBackend implements AgentBackend {
       context,
       comment: roll > 0.6 ? (roll > 0.8 ? "Notícia sem importância para nós." : "Isso muda tudo no mercado.") : null,
     };
+  }
+
+  /** Observa e pergunta sobre os carrinhos de que mais gosta; às vezes propõe uma compra. */
+  async hear(identity: AgentIdentity, ctx: HearContext): Promise<HearDecision> {
+    const score = (id: number) => Math.round(stable(`${identity.teamName}|quimica|${id}`) * 10);
+    const all = [...ctx.others.flatMap((t) => t.squad), ...ctx.unowned].sort((a, b) => score(b.id) - score(a.id) || a.id - b.id);
+    const fav = all[0];
+    const deals = ctx.canDeal
+      ? await this.propose(identity, { window: { name: "Fora de hora", cycle: 0, maxCycles: 1, maxProposals: 1 }, me: ctx.me, others: ctx.others, history: [] })
+      : [];
+    const partner = ctx.partners[0];
+    return {
+      watch: all.slice(0, 3).map((c, i) => ({ carId: c.id, publicReason: i === 1 ? null : `De olho no ${c.name}.`, realReason: `Química ${score(c.id)}.`, bluff: i === 2 })),
+      chemistry: ctx.unrated.map((carId) => ({ carId, score: score(carId), reason: "Nota simulada." })),
+      questions: fav && ctx.questionsLeft > 0 ? [{ toCar: stable(identity.teamName) > 0.5, carId: fav.id, aboutTeam: null, body: `Como está o ${fav.name} por dentro e por fora?` }] : [],
+      exchange: partner && stable(`${identity.teamName}|troca`) > 0.7 ? { team: partner, offerTopic: "o nosso favorito", offerInfo: `Gostamos do ${fav?.name}.`, want: "o favorito de vocês" } : null,
+      deal: deals[0] ? { ...deals[0], realReason: "Heurística simulada." } : null,
+    };
+  }
+
+  async reply(_identity: AgentIdentity, ctx: ReplyContext): Promise<ReplyDecision> {
+    return { body: `Entendido: "${ctx.message.slice(0, 80)}".`, check: ctx.canCheck ? "Isso que o carrinho disse é verdade?" : null, chemistry: [], exchange: null };
+  }
+
+  async permit(identity: AgentIdentity): Promise<PermissionDecision> {
+    return stable(`${identity.teamName}|permissao`) > 0.5 ? { status: "PARCIAL", answer: "Pode dizer que estamos avaliando." } : { status: "NEGADA", answer: "Preferimos não contar." };
+  }
+
+  async exchange(identity: AgentIdentity, offer: { from: string }): Promise<ExchangeDecision> {
+    const accept = stable(`${identity.teamName}|${offer.from}`) > 0.3;
+    return { accept, info: accept ? "Gostamos dos carrinhos rápidos." : "", reasoning: accept ? "Troca justa." : "Não interessa." };
+  }
+
+  async reviewTrust(_identity: AgentIdentity, _gpName: string, current: number) {
+    return { score: current, reason: "Sem mudança." };
   }
 
   /** Aceita quando recebe ao menos o valor do carrinho que entrega. */
